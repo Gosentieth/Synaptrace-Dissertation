@@ -69,7 +69,7 @@ namespace Synaptrace.Core
             GetOrAdd<GameManager>(gameObject);
             GetOrAdd<LevelManager>(gameObject);
             GetOrAdd<PrototypeHUD>(gameObject);
-            GetOrAdd<PixelWorldStyler>(gameObject);
+            GetOrAdd<PixelWorldStyler>(gameObject).ConfigureTheme(WorldTileTheme.Calibration);
         }
 
         private void BuildPrototypeLevel()

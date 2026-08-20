@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.U2D.Sprites;
+using UnityEngine;
+using UnityEngine.Tilemaps;
+
+namespace Synaptrace.EditorTools
+{
+    public static class SynaptraceTileAssetBuilder
+    {
+        public const string CalibrationAtlasPath =
+            "Assets/Resources/Synaptrace/Pixel/synaptrace-world-tiles-calibration.png";
+        public const string TransitAtlasPath =
+            "Assets/Resources/Synaptrace/Pixel/synaptrace-world-tiles-transit.png";
+        public const string CalibrationTileFolder =
+            "Assets/Resources/Synaptrace/Tiles/Calibration";
+        public const string TransitTileFolder =
+            "Assets/Resources/Synaptrace/Tiles/Transit";
+        public const int AtlasColumns = 6;
+        public const int AtlasRows = 4;
+        public const int CellPixels = 256;
+        public const float PixelsPerUnit = 512f;
+
+        private static readonly string[] TileRoleNames =
+        {
+            "platform-left",
+            "platform-middle",
+            "platform-right",
+            "platform-isolated",
+            "wall-top",
+            "wall-middle",
+            "wall-bottom",
+            "structural-fill",
+            "structural-fill-alt",
+            "structural-fill-glitch",
+            "void-frame",
+            "micro-check",
+            "signal-cyan",
+            "signal-yellow",
+            "signal-magenta",
+            "signal-red",
+            "route-right",
+            "route-up",
+            "calibration-marker",
+            "data-rain",
+            "background-panel",
+            "support-rib",
+            "glitch-shards",
+            "cable-rail"
+        };
+
+        [MenuItem("Synaptrace/World/Build Synaptrace Tile Assets")]
+        public static void BuildAll()
+        {
+            EnsureFolder(CalibrationTileFolder);
+            EnsureFolder(TransitTileFolder);
+            BuildTheme(CalibrationAtlasPath, CalibrationTileFolder, "calibration");
+            BuildTheme(TransitAtlasPath, TransitTileFolder, "transit");
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[Synaptrace] Built 48 world Tile assets from the two generated atlases.");
+        }
+
+        public static void BuildAllBatch()
+        {
+            try
+            {
+                BuildAll();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+
+                if (Application.isBatchMode)
+                {
+                    EditorApplication.Exit(1);
+                }
+
+                throw;
+            }
+        }
+
+        public static void BuildWorldAndGenerateHubBatch()
+        {
+            try
+            {
+                BuildAll();
+                RuinedTransitHubSceneGenerator.GenerateScene();
+                RuinedTransitHubValidationReport report = RuinedTransitHubValidator.ValidateOpenScene();
+
+                if (!report.Passed)
+                {
+                    throw new InvalidOperationException(
+                        "Generated Ruined Transit Hub validation failed: " + string.Join(" | ", report.Errors));
+                }
+
+                Debug.Log(
+                    "[Synaptrace] World build complete. Generated scene validation passed with "
+                    + report.Warnings.Count + " warning(s).");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+
+                if (Application.isBatchMode)
+                {
+                    EditorApplication.Exit(1);
+                }
+
+                throw;
+            }
+        }
+
+        private static void BuildTheme(string atlasPath, string tileFolder, string themePrefix)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(atlasPath) as TextureImporter;
+
+            if (importer == null)
+            {
+                throw new InvalidOperationException("Missing generated world atlas: " + atlasPath);
+            }
+
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Multiple;
+            importer.spritePixelsPerUnit = PixelsPerUnit;
+            importer.filterMode = FilterMode.Point;
+            importer.mipmapEnabled = false;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = true;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.isReadable = true;
+            importer.SaveAndReimport();
+
+            SliceAtlas(importer, atlasPath, themePrefix);
+
+            Sprite[] sprites = AssetDatabase.LoadAllAssetsAtPath(atlasPath)
+                .OfType<Sprite>()
+                .OrderBy(sprite => sprite.name, StringComparer.Ordinal)
+                .ToArray();
+
+            if (sprites.Length != TileRoleNames.Length)
+            {
+                throw new InvalidOperationException(
+                    atlasPath + " must contain exactly " + TileRoleNames.Length + " sliced sprites, but found " + sprites.Length + ".");
+            }
+
+            for (int i = 0; i < sprites.Length; i++)
+            {
+                string tileName = i.ToString("00") + "_" + TileRoleNames[i];
+                string tilePath = tileFolder + "/" + tileName + ".asset";
+                Tile tile = AssetDatabase.LoadAssetAtPath<Tile>(tilePath);
+
+                if (tile == null)
+                {
+                    tile = ScriptableObject.CreateInstance<Tile>();
+                    tile.name = tileName;
+                    AssetDatabase.CreateAsset(tile, tilePath);
+                }
+
+                tile.sprite = sprites[i];
+                tile.color = Color.white;
+                tile.transform = Matrix4x4.identity;
+                tile.flags = TileFlags.LockColor | TileFlags.LockTransform;
+                tile.colliderType = Tile.ColliderType.None;
+                EditorUtility.SetDirty(tile);
+            }
+        }
+
+        private static void SliceAtlas(TextureImporter importer, string atlasPath, string themePrefix)
+        {
+            SpriteDataProviderFactories factories = new SpriteDataProviderFactories();
+            factories.Init();
+            ISpriteEditorDataProvider provider = factories.GetSpriteEditorDataProviderFromObject(importer);
+
+            if (provider == null)
+            {
+                throw new InvalidOperationException("Could not create a Sprite data provider for " + atlasPath + ".");
+            }
+
+            provider.InitSpriteEditorDataProvider();
+            Dictionary<string, GUID> existingIds = provider.GetSpriteRects()
+                .ToDictionary(rect => rect.name, rect => rect.spriteID, StringComparer.Ordinal);
+            SpriteRect[] rects = new SpriteRect[TileRoleNames.Length];
+
+            for (int i = 0; i < rects.Length; i++)
+            {
+                int column = i % AtlasColumns;
+                int rowFromTop = i / AtlasColumns;
+                int y = (AtlasRows - rowFromTop - 1) * CellPixels;
+                string spriteName = themePrefix + "_" + i.ToString("00") + "_" + TileRoleNames[i];
+                rects[i] = new SpriteRect
+                {
+                    name = spriteName,
+                    rect = new Rect(column * CellPixels, y, CellPixels, CellPixels),
+                    alignment = SpriteAlignment.Center,
+                    pivot = new Vector2(0.5f, 0.5f),
+                    border = Vector4.zero,
+                    spriteID = existingIds.TryGetValue(spriteName, out GUID existingId)
+                        ? existingId
+                        : GUID.Generate()
+                };
+            }
+
+            provider.SetSpriteRects(rects);
+            ISpriteNameFileIdDataProvider nameProvider =
+                provider.GetDataProvider<ISpriteNameFileIdDataProvider>();
+
+            if (nameProvider != null)
+            {
+                nameProvider.SetNameFileIdPairs(rects
+                    .Select(rect => new SpriteNameFileIdPair(rect.name, rect.spriteID))
+                    .ToArray());
+            }
+
+            provider.Apply();
+            AssetDatabase.ImportAsset(atlasPath, ImportAssetOptions.ForceUpdate);
+        }
+
+        private static void EnsureFolder(string folderPath)
+        {
+            string[] parts = folderPath.Split('/');
+            string current = parts[0];
+
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = current + "/" + parts[i];
+
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                }
+
+                current = next;
+            }
+        }
+    }
+}

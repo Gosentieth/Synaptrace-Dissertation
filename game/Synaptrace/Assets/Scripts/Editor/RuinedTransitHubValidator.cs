@@ -3,6 +3,7 @@ using System.Linq;
 using Synaptrace.Adaptation;
 using Synaptrace.Core;
 using Synaptrace.Player;
+using Synaptrace.Presentation;
 using Synaptrace.Systems;
 using Synaptrace.Telemetry;
 using Synaptrace.UI;
@@ -11,6 +12,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Tilemaps;
 
 namespace Synaptrace.EditorTools
 {
@@ -104,6 +106,7 @@ namespace Synaptrace.EditorTools
             }
 
             PlayerVisualAnimator visualAnimator = Object.FindFirstObjectByType<PlayerVisualAnimator>();
+            ValidateWorldTilemaps(report);
 
             if (visualAnimator == null || !visualAnimator.UsesAuthoredSprite || visualAnimator.AuthoredSpriteRenderer == null)
             {
@@ -117,7 +120,7 @@ namespace Synaptrace.EditorTools
                     || renderer.sprite == null
                     || AssetDatabase.GetAssetPath(renderer.sprite.texture) != RuinedTransitHubSceneGenerator.PixelProtagonistSheetPath)
                 {
-                    report.Error("Player renderer is not initialized from the pet-inspired pixel protagonist sheet.");
+                    report.Error("Player renderer is not initialized from the signal-android protagonist sheet.");
                 }
 
                 if (visualAnimator.AuthoredStaticSprite == null
@@ -218,8 +221,9 @@ namespace Synaptrace.EditorTools
                     report.Error(collider.name + " walkable edge must remain clearly visible across the complete surface.");
                 }
 
-                if (fillRenderer.color.a < 0.95f
-                    || RelativeLuminance(fillRenderer.color) < RelativeLuminance(camera.backgroundColor) + 0.12f)
+                if (GameObject.Find(PixelWorldStyler.TilemapRootName) == null
+                    && (fillRenderer.color.a < 0.95f
+                        || RelativeLuminance(fillRenderer.color) < RelativeLuminance(camera.backgroundColor) + 0.12f))
                 {
                     report.Error(collider.name + " fill does not contrast sufficiently with the hub background.");
                 }
@@ -241,6 +245,51 @@ namespace Synaptrace.EditorTools
                 {
                     report.Error("Missing readability marker: " + requiredMarkers[i]);
                 }
+            }
+        }
+
+        private static void ValidateWorldTilemaps(RuinedTransitHubValidationReport report)
+        {
+            GameObject root = GameObject.Find(PixelWorldStyler.TilemapRootName);
+
+            if (root == null)
+            {
+                report.Error("Generated hub is missing the Synaptrace world Tilemap root.");
+                return;
+            }
+
+            Grid grid = root.GetComponent<Grid>();
+
+            if (grid == null || Vector3.Distance(grid.cellSize, new Vector3(0.5f, 0.5f, 1f)) > Tolerance)
+            {
+                report.Error("World Tilemap Grid must use 0.5-unit cells.");
+            }
+
+            string[] requiredTilemaps =
+            {
+                PixelWorldStyler.BackgroundTilemapName,
+                PixelWorldStyler.StructureTilemapName,
+                PixelWorldStyler.SignalTilemapName,
+                PixelWorldStyler.ForegroundTilemapName
+            };
+
+            Tilemap[] tilemaps = root.GetComponentsInChildren<Tilemap>(true);
+
+            for (int i = 0; i < requiredTilemaps.Length; i++)
+            {
+                Tilemap tilemap = tilemaps.FirstOrDefault(candidate => candidate.name == requiredTilemaps[i]);
+
+                if (tilemap == null || tilemap.GetUsedTilesCount() == 0)
+                {
+                    report.Error("Missing or empty world Tilemap layer: " + requiredTilemaps[i]);
+                }
+            }
+
+            PixelWorldStyler styler = Object.FindFirstObjectByType<PixelWorldStyler>();
+
+            if (styler == null || styler.Theme != WorldTileTheme.Transit)
+            {
+                report.Error("Ruined Transit Hub must use the Transit world Tile theme.");
             }
         }
 

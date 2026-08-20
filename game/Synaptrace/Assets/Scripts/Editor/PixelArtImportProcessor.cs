@@ -1,11 +1,13 @@
 using UnityEditor;
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace Synaptrace.EditorTools
 {
     public sealed class PixelArtImportProcessor : AssetPostprocessor
     {
         private const string PixelResourceFolder = "Assets/Resources/Synaptrace/Pixel/";
+        private const string WorldTileSheetMarker = "synaptrace-world-tiles-";
 
         private void OnPreprocessTexture()
         {
@@ -15,15 +17,30 @@ namespace Synaptrace.EditorTools
             }
 
             TextureImporter importer = (TextureImporter)assetImporter;
-            importer.textureType = TextureImporterType.Default;
-            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            bool isWorldTileSheet = assetPath.Contains(WorldTileSheetMarker, System.StringComparison.Ordinal);
+            bool isGeneratedEnemySheet = assetPath.Contains(
+                "synaptrace-enemy-",
+                System.StringComparison.Ordinal)
+                && assetPath.Contains("-animation-sheet", System.StringComparison.Ordinal);
+            bool requiresSyntheticAlpha = isWorldTileSheet || isGeneratedEnemySheet;
+            importer.textureType = isWorldTileSheet
+                ? TextureImporterType.Sprite
+                : TextureImporterType.Default;
+            importer.spriteImportMode = isWorldTileSheet
+                ? SpriteImportMode.Multiple
+                : SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = isWorldTileSheet ? 512f : 100f;
+            importer.alphaSource = requiresSyntheticAlpha
+                ? TextureImporterAlphaSource.FromGrayScale
+                : TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
             importer.mipmapEnabled = false;
             importer.filterMode = UnityEngine.FilterMode.Point;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.maxTextureSize = 2048;
             importer.wrapMode = UnityEngine.TextureWrapMode.Clamp;
-            importer.isReadable = assetPath.Contains("-animation-sheet", System.StringComparison.Ordinal);
+            importer.isReadable = isWorldTileSheet
+                || assetPath.Contains("-animation-sheet", System.StringComparison.Ordinal);
         }
 
         private void OnPostprocessTexture(Texture2D texture)
@@ -35,13 +52,31 @@ namespace Synaptrace.EditorTools
                 "synaptrace-enemy-",
                 System.StringComparison.Ordinal)
                 && assetPath.Contains("-animation-sheet", System.StringComparison.Ordinal);
+            bool isWorldTileSheet = assetPath.Contains(
+                WorldTileSheetMarker,
+                System.StringComparison.Ordinal);
 
-            if (!isGeneratedCharacterSheet && !isGeneratedEnemySheet)
+            if (!isGeneratedCharacterSheet && !isGeneratedEnemySheet && !isWorldTileSheet)
             {
                 return;
             }
 
             Color32[] pixels = texture.GetPixels32();
+
+            if (isGeneratedEnemySheet || isWorldTileSheet)
+            {
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    Color32 pixel = pixels[i];
+                    pixel.a = 255;
+                    pixels[i] = pixel;
+                }
+
+                RemoveNeutralPreviewBackground(pixels, texture.width, texture.height);
+                texture.SetPixels32(pixels);
+                texture.Apply(false, false);
+                return;
+            }
 
             for (int i = 0; i < pixels.Length; i++)
             {
@@ -59,6 +94,83 @@ namespace Synaptrace.EditorTools
 
             texture.SetPixels32(pixels);
             texture.Apply(false, false);
+        }
+
+        private static void RemoveNeutralPreviewBackground(Color32[] pixels, int width, int height)
+        {
+            if (pixels == null || pixels.Length != width * height || width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            bool[] visited = new bool[pixels.Length];
+            Queue<int> frontier = new Queue<int>();
+
+            for (int x = 0; x < width; x++)
+            {
+                TryEnqueue(x, pixels, visited, frontier);
+                TryEnqueue((height - 1) * width + x, pixels, visited, frontier);
+            }
+
+            for (int y = 0; y < height; y++)
+            {
+                TryEnqueue(y * width, pixels, visited, frontier);
+                TryEnqueue(y * width + width - 1, pixels, visited, frontier);
+            }
+
+            while (frontier.Count > 0)
+            {
+                int index = frontier.Dequeue();
+                int x = index % width;
+                int y = index / width;
+                pixels[index] = new Color32(0, 0, 0, 0);
+
+                if (x > 0)
+                {
+                    TryEnqueue(index - 1, pixels, visited, frontier);
+                }
+
+                if (x + 1 < width)
+                {
+                    TryEnqueue(index + 1, pixels, visited, frontier);
+                }
+
+                if (y > 0)
+                {
+                    TryEnqueue(index - width, pixels, visited, frontier);
+                }
+
+                if (y + 1 < height)
+                {
+                    TryEnqueue(index + width, pixels, visited, frontier);
+                }
+            }
+        }
+
+        private static void TryEnqueue(
+            int index,
+            Color32[] pixels,
+            bool[] visited,
+            Queue<int> frontier)
+        {
+            if (index < 0 || index >= pixels.Length || visited[index])
+            {
+                return;
+            }
+
+            visited[index] = true;
+
+            if (IsNeutralPreviewPixel(pixels[index]))
+            {
+                frontier.Enqueue(index);
+            }
+        }
+
+        private static bool IsNeutralPreviewPixel(Color32 pixel)
+        {
+            int minimum = Mathf.Min(pixel.r, Mathf.Min(pixel.g, pixel.b));
+            int maximum = Mathf.Max(pixel.r, Mathf.Max(pixel.g, pixel.b));
+            return pixel.a > 0 && minimum >= 220 && maximum - minimum <= 18;
         }
     }
 }

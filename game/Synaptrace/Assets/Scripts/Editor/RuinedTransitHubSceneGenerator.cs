@@ -221,6 +221,9 @@ namespace Synaptrace.EditorTools
             CreateWreckageBasin(root, geometryRoot, metadataRoot, decorationRoot);
             CreateWeaponPickups(metadataRoot);
 
+            PixelWorldStyler worldStyler = Object.FindFirstObjectByType<PixelWorldStyler>();
+            worldStyler?.ApplyToScene();
+
             Selection.activeObject = root.gameObject;
         }
 
@@ -249,7 +252,8 @@ namespace Synaptrace.EditorTools
             systemsObject.AddComponent<GameManager>();
             LevelManager levelManager = systemsObject.AddComponent<LevelManager>();
             systemsObject.AddComponent<PrototypeHUD>();
-            systemsObject.AddComponent<PixelWorldStyler>();
+            PixelWorldStyler worldStyler = systemsObject.AddComponent<PixelWorldStyler>();
+            worldStyler.ConfigureTheme(WorldTileTheme.Transit);
             SetSerializedString(levelManager, "levelId", "RuinedTransitHub-01");
         }
 

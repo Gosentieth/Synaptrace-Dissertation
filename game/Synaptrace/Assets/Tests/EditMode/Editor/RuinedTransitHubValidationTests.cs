@@ -8,6 +8,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 namespace Synaptrace.EditorTools.Tests
 {
@@ -147,6 +148,18 @@ namespace Synaptrace.EditorTools.Tests
             GameObject brute = GameObject.Find("WBasin_Enemy_WreckageBrute_01");
             Assert.That(brute.GetComponent<BoxCollider2D>().size, Is.EqualTo(new Vector2(1.5f, 1.7f)));
             Assert.That(brute.transform.Find("Brute Animated Pixel Visual").localScale.x, Is.EqualTo(1.58f).Within(0.01f));
+
+            GameObject tilemapRoot = GameObject.Find("Synaptrace World Tilemaps");
+            Assert.That(tilemapRoot, Is.Not.Null);
+            Assert.That(tilemapRoot.GetComponent<Grid>(), Is.Not.Null);
+            Assert.That(tilemapRoot.GetComponent<Grid>().cellSize, Is.EqualTo(new Vector3(0.5f, 0.5f, 1f)));
+
+            Tilemap[] worldTilemaps = tilemapRoot.GetComponentsInChildren<Tilemap>();
+            Assert.That(worldTilemaps, Has.Length.EqualTo(4));
+            Assert.That(worldTilemaps.Single(tilemap => tilemap.name == "01 Background Architecture Tilemap").GetUsedTilesCount(), Is.GreaterThan(0));
+            Assert.That(worldTilemaps.Single(tilemap => tilemap.name == "02 Structural Surface Tilemap").GetUsedTilesCount(), Is.GreaterThan(0));
+            Assert.That(worldTilemaps.Single(tilemap => tilemap.name == "03 Functional Signal Tilemap").GetUsedTilesCount(), Is.GreaterThan(0));
+            Assert.That(worldTilemaps.Single(tilemap => tilemap.name == "04 Foreground Distortion Tilemap").GetUsedTilesCount(), Is.GreaterThan(0));
 
             foreach (BoxCollider2D collider in UnityEngine.Object.FindObjectsByType<BoxCollider2D>(FindObjectsSortMode.None)
                          .Where(candidate => candidate.name.StartsWith("THub_Geo_", StringComparison.Ordinal)))
