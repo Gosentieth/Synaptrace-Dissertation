@@ -1,6 +1,8 @@
 using Synaptrace.Adaptation;
+using Synaptrace.Combat;
 using Synaptrace.Enemies;
 using Synaptrace.Player;
+using Synaptrace.Presentation;
 using Synaptrace.Systems;
 using Synaptrace.Telemetry;
 using Synaptrace.UI;
@@ -67,6 +69,7 @@ namespace Synaptrace.Core
             GetOrAdd<GameManager>(gameObject);
             GetOrAdd<LevelManager>(gameObject);
             GetOrAdd<PrototypeHUD>(gameObject);
+            GetOrAdd<PixelWorldStyler>(gameObject);
         }
 
         private void BuildPrototypeLevel()
@@ -81,6 +84,7 @@ namespace Synaptrace.Core
             CreateBackground();
             CreateStartBeacon(player.transform.position);
             CreatePlatformLayout();
+            CreateWeaponPickups();
             CreateEnemies(player);
             CreateGoal();
             ConfigureCamera(player.transform);
@@ -126,6 +130,8 @@ namespace Synaptrace.Core
             controller.SetGroundLayers(1 << groundLayer);
 
             PlayerVisualFactory.Create(playerObject.transform, controller);
+            playerObject.AddComponent<PlayerWeaponController>();
+            playerObject.AddComponent<PlayerPhaseTrailFx>();
             return controller;
         }
 
@@ -214,40 +220,49 @@ namespace Synaptrace.Core
 
         private void CreateEnemies(PlayerController player)
         {
-            GameObject enemyObject = new GameObject("Enemy 01 - Corrupted Sentinel");
-            enemyObject.transform.position = new Vector3(-1.7f, -0.1f, 0f);
+            CreateEnemy(player, "Enemy 01 - Neural Skitter", new Vector3(-1.7f, -0.1f, 0f), EnemyArchetype.Skitter);
+            CreateEnemy(player, "Enemy 02 - Signal Orb", new Vector3(8.7f, -0.05f, 0f), EnemyArchetype.SignalOrb);
+            CreateEnemy(player, "Enemy 03 - Corrupted Sentinel", new Vector3(20.1f, 3.28f, 0f), EnemyArchetype.Sentinel);
+            CreateEnemy(player, "Enemy 04 - Wreckage Brute", new Vector3(29f, 3.9f, 0f), EnemyArchetype.Brute);
+        }
+
+        private void CreateEnemy(PlayerController player, string objectName, Vector3 position, EnemyArchetype archetype)
+        {
+            GameObject enemyObject = new GameObject(objectName);
+            enemyObject.transform.position = position;
             enemyObject.transform.SetParent(enemyRoot, true);
-
-            GameObject visualRoot = new GameObject("Corrupted Sentinel Visual");
-            visualRoot.transform.SetParent(enemyObject.transform, false);
-
-            CreateChildSprite(visualRoot.transform, "Sentinel Aura", softCircleSprite, Vector3.zero, new Vector3(1.4f, 1.4f, 1f), new Color(0.8f, 0.08f, 0.48f, 0.2f), 8);
-            CreateChildSprite(visualRoot.transform, "Tattered Data Mantle", triangleSprite, new Vector3(-0.12f, -0.05f, 0f), new Vector3(0.62f, 0.82f, 1f), new Color(0.16f, 0.02f, 0.2f, 1f), 9);
-            CreateChildSprite(visualRoot.transform, "Sentinel Armour", squareSprite, new Vector3(0f, -0.04f, 0f), new Vector3(0.56f, 0.58f, 1f), new Color(0.14f, 0.1f, 0.2f, 1f), 10);
-            CreateChildSprite(visualRoot.transform, "Sentinel Helmet", squareSprite, new Vector3(0f, 0.31f, 0f), new Vector3(0.6f, 0.32f, 1f), new Color(0.38f, 0.3f, 0.46f, 1f), 11);
-
-            GameObject leftHorn = CreateChildSprite(visualRoot.transform, "Left Rune Horn", triangleSprite, new Vector3(-0.22f, 0.54f, 0f), new Vector3(0.16f, 0.3f, 1f), new Color(0.48f, 0.32f, 0.56f, 1f), 10);
-            leftHorn.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
-            GameObject rightHorn = CreateChildSprite(visualRoot.transform, "Right Rune Horn", triangleSprite, new Vector3(0.22f, 0.54f, 0f), new Vector3(0.16f, 0.3f, 1f), new Color(0.48f, 0.32f, 0.56f, 1f), 10);
-            rightHorn.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
-
-            CreateChildSprite(visualRoot.transform, "Rush Visor", squareSprite, new Vector3(0.08f, 0.32f, 0f), new Vector3(0.36f, 0.08f, 1f), new Color(1f, 0.08f, 0.24f, 1f), 13);
-            GameObject enemyCore = CreateChildSprite(visualRoot.transform, "Corruption Core", squareSprite, new Vector3(0f, 0f, 0f), new Vector3(0.18f, 0.18f, 1f), new Color(1f, 0.12f, 0.62f, 1f), 13);
-            enemyCore.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            CreateChildSprite(visualRoot.transform, "Left Sentinel Foot", squareSprite, new Vector3(-0.17f, -0.46f, 0f), new Vector3(0.2f, 0.16f, 1f), new Color(0.3f, 0.22f, 0.38f, 1f), 11);
-            CreateChildSprite(visualRoot.transform, "Right Sentinel Foot", squareSprite, new Vector3(0.17f, -0.46f, 0f), new Vector3(0.2f, 0.16f, 1f), new Color(0.3f, 0.22f, 0.38f, 1f), 11);
-
+            Transform visualRoot = EnemyVisualFactory.Create(enemyObject.transform, archetype);
             Rigidbody2D body = enemyObject.AddComponent<Rigidbody2D>();
             body.bodyType = RigidbodyType2D.Kinematic;
             body.interpolation = RigidbodyInterpolation2D.Interpolate;
             body.constraints = RigidbodyConstraints2D.FreezeRotation;
 
             BoxCollider2D collider = enemyObject.AddComponent<BoxCollider2D>();
-            collider.size = new Vector2(0.8f, 0.9f);
-            collider.isTrigger = true;
+            EnemyVisualFactory.ConfigureCollider(collider, archetype);
 
+            enemyObject.AddComponent<EnemyHealth>();
             RushEnemyController enemyController = enemyObject.AddComponent<RushEnemyController>();
-            enemyController.Configure(player, visualRoot.transform);
+            enemyController.Configure(player, visualRoot, archetype);
+        }
+
+        private void CreateWeaponPickups()
+        {
+            Transform pickupRoot = CreateContainer("Weapon Pickups - Two Slot Arsenal", levelRoot);
+            CreateWeaponPickup(pickupRoot, "SMG Ammo Pickup", new Vector2(-14.2f, -1.6f), WeaponType.Smg);
+            CreateWeaponPickup(pickupRoot, "Shotgun Pickup", new Vector2(-10.9f, -1.12f), WeaponType.Shotgun);
+            CreateWeaponPickup(pickupRoot, "LMG Pickup", new Vector2(8.7f, -0.28f), WeaponType.Lmg);
+            CreateWeaponPickup(pickupRoot, "Heavy Sniper Pickup", new Vector2(22.2f, 5.7f), WeaponType.HeavySniper);
+        }
+
+        private static void CreateWeaponPickup(Transform parent, string name, Vector2 position, WeaponType type)
+        {
+            GameObject pickup = new GameObject(name);
+            pickup.transform.SetParent(parent, true);
+            pickup.transform.position = position;
+            CircleCollider2D collider = pickup.AddComponent<CircleCollider2D>();
+            collider.radius = 0.48f;
+            collider.isTrigger = true;
+            pickup.AddComponent<WeaponPickup>().Configure(type);
         }
 
         private void CreateSpawnPoint(Vector3 position)
@@ -593,6 +608,7 @@ namespace Synaptrace.Core
 
             CameraFollow2D cameraFollow = GetOrAdd<CameraFollow2D>(camera.gameObject);
             cameraFollow.Configure(target, new Vector3(1.4f, 1.2f, -10f), 6.5f, new Vector2(-14.7f, -1.2f), new Vector2(31.6f, 5.9f));
+            GetOrAdd<PixelSnapCamera>(camera.gameObject);
         }
 
         private PhysicsMaterial2D CreateNoFrictionMaterial()

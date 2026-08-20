@@ -1,4 +1,5 @@
 using System;
+using Synaptrace.Presentation;
 using UnityEngine;
 
 namespace Synaptrace.Player
@@ -7,16 +8,16 @@ namespace Synaptrace.Player
     {
         public const string VisualRootName = "Visual Root - Protagonist";
         public const string SpriteObjectName = "Protagonist Sprite";
-        public const string MainSpriteResourcePath = "Synaptrace/Player/synaptrace-protagonist-main";
-        public const string AnimatorControllerResourcePath = "Synaptrace/Player/Protagonist";
+        public const string WeaponMountName = "Weapon Grip Mount";
+        public const string MainSpriteResourcePath = "Synaptrace/Pixel/synaptrace-rabbit-thiren-action-sheet";
         public const bool ArtworkNativeFacesRight = true;
         public const int PlayerSortingOrder = 20;
 
         public static GameObject Create(Transform parent, PlayerController controller)
         {
-            Sprite protagonistSprite = Resources.Load<Sprite>(MainSpriteResourcePath);
+            Sprite idleSprite = PixelArtLibrary.GetPlayerFrame(0);
 
-            if (protagonistSprite == null)
+            if (idleSprite == null)
             {
                 throw new InvalidOperationException(
                     "Could not load the protagonist sprite from Resources/" + MainSpriteResourcePath + ".");
@@ -27,31 +28,50 @@ namespace Synaptrace.Player
 
             GameObject spriteObject = new GameObject(SpriteObjectName);
             spriteObject.transform.SetParent(visualRoot.transform, false);
+            spriteObject.transform.localPosition = new Vector3(0f, -0.095f, 0f);
 
             SpriteRenderer renderer = spriteObject.AddComponent<SpriteRenderer>();
-            renderer.sprite = protagonistSprite;
+            renderer.sprite = idleSprite;
             renderer.color = Color.white;
             renderer.sortingOrder = PlayerSortingOrder;
 
-            Animator animator = null;
-            RuntimeAnimatorController animatorController = Resources.Load<RuntimeAnimatorController>(AnimatorControllerResourcePath);
-
-            if (animatorController != null)
-            {
-                animator = visualRoot.AddComponent<Animator>();
-                animator.runtimeAnimatorController = animatorController;
-                animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            }
+            GameObject weaponMountObject = new GameObject(WeaponMountName);
+            weaponMountObject.transform.SetParent(visualRoot.transform, false);
+            weaponMountObject.transform.localPosition = new Vector3(0.27f, -0.085f, 0f);
 
             PlayerVisualAnimator visualAnimator = visualRoot.AddComponent<PlayerVisualAnimator>();
-            visualAnimator.ConfigureAuthoredSprite(
+            visualAnimator.ConfigurePixelSprites(
                 controller,
                 renderer,
-                animator,
-                protagonistSprite,
+                CreateRunFrames(),
+                CreateActionFrames(),
+                weaponMountObject.transform,
                 ArtworkNativeFacesRight);
             return visualRoot;
+        }
+
+        private static Sprite[] CreateRunFrames()
+        {
+            Sprite[] frames = new Sprite[8];
+
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = PixelArtLibrary.GetPlayerRunFrame(i);
+            }
+
+            return frames;
+        }
+
+        private static Sprite[] CreateActionFrames()
+        {
+            Sprite[] frames = new Sprite[8];
+
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = PixelArtLibrary.GetPlayerActionFrame(i);
+            }
+
+            return frames;
         }
     }
 }

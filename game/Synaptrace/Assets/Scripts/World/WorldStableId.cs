@@ -9,6 +9,8 @@ namespace Synaptrace.World
         Opening,
         TraversalLink,
         Route,
+        Encounter,
+        Goal,
         Spawn,
         Geometry,
         Decoration,

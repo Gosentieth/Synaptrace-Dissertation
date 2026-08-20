@@ -516,7 +516,7 @@ Implemented greybox objects:
 | `THub_Zone_IntroCalibration` | Baseline intro zone trigger | `(7.4, 0.8, 0)` | `12.8 x 1.5`; bottom y `0.05` | Trigger `BoxCollider2D` | Zone metadata only | Metadata |
 | `THub_Zone_IntroComplete` | Trigger after mandatory jump | `(15.1, 1.0, 0)` | `2.2 x 1.2`; bottom y `0.4` | Trigger `BoxCollider2D` | Baseline completion marker later | Metadata |
 | `THub_Zone_CentralChamber` | Central chamber zone trigger | `(20.0, 0.65, 0)` | `3.0 x 0.5`; bottom y `0.4` | Trigger `BoxCollider2D` | Zone metadata only | Metadata |
-| `THub_Route_WreckageBasin` | Open route stub toward Wreckage Basin | `(26.6, 0.65, 0)` | `1.6 x 0.5`; bottom y `0.4` | Trigger `BoxCollider2D`; no `GoalZone` | Route metadata only | Metadata |
+| `THub_Route_WreckageBasin` | Open route into the authored Wreckage Basin slice | `(27.2, 0.85, 0)` | `0.8 x 0.6`; bottom y `0.55` | Trigger `BoxCollider2D`; no blocker or `GoalZone` | Region boundary metadata | Metadata |
 | `THub_Route_SunkenDistrictLocked` | Locked route marker | `(21.25, 0.65, 0)` | `0.9 x 0.5`; bottom y `0.4` | Trigger `BoxCollider2D` | Later route | Metadata |
 | `THub_Route_NeuralFacilitySealed` | Sealed route marker | `(18.75, 0.65, 0)` | `0.9 x 0.5`; bottom y `0.4` | Trigger `BoxCollider2D` | Later route | Metadata |
 | `THub_Hazard_FallReset` | Fall reset coverage beneath hub | `(13.6, -4.2, 0)` | `31.0 x 0.7` | Trigger `BoxCollider2D` on `Hazard`; `Hazard.countsAsHazardHit = false` | Reset safety net | Metadata/system |
@@ -532,7 +532,7 @@ Blueprint validation notes:
 - There must be no single hidden collider behind the passage and no collider occupying the swept opening except the intended supporting floor.
 - The mandatory small jump uses exactly `1.20` units of empty edge-to-edge gap and `0.325` units of upward landing in generated collider bounds.
 - The optional elevated route uses small rises under `1.0` unit and should be reachable without wall jumping.
-- The Wreckage Basin exit should be visibly open but can lead to a short blocked stub until the Basin exists.
+- The Wreckage Basin exit is physically open into the first authored Basin slice. The Basin's far edge, not the Hub exit, owns the visible terminal bulkhead for later expansion.
 - Locked placeholders for Sunken District and Buried Neural Facility should communicate later access without pretending to be passable holes.
 
 Implemented stable IDs:
@@ -719,7 +719,7 @@ Compilation and test-runner status:
 - Unity imported and compiled the added scripts during batch execution.
 - Unity Test Framework `1.6.0` is present in the project.
 - Focused EditMode tests were added without installing packages.
-- Batch `-runTests -testPlatform EditMode` launched and compiled, but did not emit `Logs/RuinedTransitHubEditModeTests.xml` or report executed tests in the local log. Treat the test-runner result as inconclusive, not passing.
+- The current Unity 6000.3.10f1 batch EditMode run emitted `Logs/world-slice-editmode-results.xml`: all `8/8` tests passed with no failures, skips, or inconclusive results.
 
 Play-mode validation status:
 
@@ -729,7 +729,27 @@ Play-mode validation status:
 
 Phase 2 non-goals preserved:
 
-- No Wreckage Basin geometry was implemented beyond the safe route stub and terminal blocker.
+- At the Phase 2 checkpoint, no Wreckage Basin geometry existed beyond the safe route stub and terminal blocker; the continuous-slice milestone below supersedes that status.
+
+## Continuous World Slice Implementation Status
+
+The generated `RuinedTransitHub.unity` scene now continues directly into a first playable Wreckage Basin greybox slice. This is an incremental gameplay/research milestone, not finished world art and not an implementation of the later regions.
+
+Verified generator geometry:
+
+| Object | Collider bounds / role |
+| --- | --- |
+| `WBasin_Geo_EntryDeck` | x `28.0..34.0`, top y `0.325`; continuous with the Hub exit floor |
+| `WBasin_Geo_RaisedLanding` | x `35.6..39.6`, top y `0.65`; `1.6`-unit gap and `0.325`-unit rise |
+| `WBasin_Geo_EncounterDeck` | x `39.6..50.0`, top y `0.65`; broad controlled encounter surface |
+| `WBasin_Geo_RecoveryDeck` | x `52.0..58.0`, top y `0.325`; `2.0`-unit gap and `0.325`-unit drop |
+| `WBasin_Geo_TerminalBulkhead` | x `58.0..58.6`; visible solid boundary before unimplemented world space |
+
+Stable identifiers introduced are region `wreckage_basin`, zones `basin_entry_traversal`, `basin_intro_combat_zone`, and `basin_intro_complete`, encounter `encounter_basin_corrupted_sentinel_01`, traversal links `link_basin_entry_jump` and `link_basin_recovery_jump`, and terminal route `route_basin_to_future_regions`.
+
+`WorldEncounterZone` provides separate entry and completion boundaries. `TelemetryTracker` records encounter attempts alongside existing level telemetry with region, zone, encounter, difficulty condition, attempt number, time, death/retry/jump/dodge/hazard counts, completion, and abandonment. The world contract is deliberately agent-neutral: geometry and triggers do not reference an RL implementation.
+
+The Hub validator now checks the continuous Hub-to-Basin floor, measured Basin gaps, encounter boundary cardinality, enemy presence, open Hub boundary, sealed far boundary, layers, decoration, trigger overlap, and the existing Hub invariants. Runtime traversal, combat feel, reset behavior across the longer scene, and camera readability still require Play-mode acceptance after automated validation.
 - No enemies, mandatory combat, finished environmental art, RL implementation, or zone-level telemetry expansion were added.
 - No one-way platforms or `CompositeCollider2D` objects were introduced.
 - No packages were installed or updated.

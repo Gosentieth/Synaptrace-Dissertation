@@ -29,7 +29,8 @@ namespace Synaptrace.Systems
             desiredPosition.y = Mathf.Clamp(desiredPosition.y, minPosition.y, maxPosition.y);
             desiredPosition.z = offset.z;
 
-            transform.position = Vector3.Lerp(transform.position, desiredPosition, followSpeed * Time.deltaTime);
+            float blend = 1f - Mathf.Exp(-Mathf.Max(0f, followSpeed) * Time.deltaTime);
+            transform.position = Vector3.LerpUnclamped(transform.position, desiredPosition, blend);
         }
 
         public void Configure(Transform newTarget, Vector3 newOffset, float newFollowSpeed, Vector2 newMinPosition, Vector2 newMaxPosition)

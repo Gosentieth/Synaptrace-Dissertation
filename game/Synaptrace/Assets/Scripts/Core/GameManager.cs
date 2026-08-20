@@ -20,6 +20,7 @@ namespace Synaptrace.Core
             }
 
             Instance = this;
+            GameFlowController.EnsureExists();
             CacheReferences();
         }
 
@@ -36,6 +37,8 @@ namespace Synaptrace.Core
             {
                 prototypeHUD.SetStatus("Run started. Reach the finish zone.");
             }
+
+            GameFlowController.EnsureExists().NotifyLevelStarted(levelId);
 
             Debug.Log("[Synaptrace] Level started: " + levelId);
         }
@@ -59,6 +62,8 @@ namespace Synaptrace.Core
                 prototypeHUD.SetStatus("Failure: " + sourceName + ". Restarting...");
             }
 
+            GameFlowController.EnsureExists().NotifyPlayerDown(sourceName);
+
             Debug.Log("[Synaptrace] Player died. Source: " + sourceName);
         }
 
@@ -76,6 +81,8 @@ namespace Synaptrace.Core
                 prototypeHUD.SetStatus("Retry started.");
             }
 
+            GameFlowController.EnsureExists().NotifyLevelRestarted();
+
             Debug.Log("[Synaptrace] Level restarted. Reason: " + reason);
         }
 
@@ -83,10 +90,13 @@ namespace Synaptrace.Core
         {
             CacheReferences();
 
+            float completionTime = 0f;
+
             if (telemetryTracker != null)
             {
                 telemetryTracker.RecordCompletion();
                 LevelTelemetrySnapshot snapshot = telemetryTracker.CreateSnapshot();
+                completionTime = snapshot.completionTime;
                 Debug.Log("[Synaptrace] Level completed in " + snapshot.completionTime.ToString("0.00") + " seconds.");
                 Debug.Log("[Synaptrace] Telemetry snapshot: " + telemetryTracker.ToJson());
             }
@@ -95,6 +105,8 @@ namespace Synaptrace.Core
             {
                 prototypeHUD.SetStatus("Level complete. Press R to run again.");
             }
+
+            GameFlowController.EnsureExists().NotifyLevelCompleted(completionTime);
         }
 
         public LevelTelemetrySnapshot GetTelemetrySnapshot()

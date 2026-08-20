@@ -81,6 +81,8 @@ namespace Synaptrace.EditorTools
             ValidateContinuousFloors(report);
             ValidateTriggers(report);
             ValidateRoutes(report);
+            ValidateEncounterSlice(report);
+            ValidateLevelGoal(report);
             return report;
         }
 
@@ -111,15 +113,17 @@ namespace Synaptrace.EditorTools
             {
                 SpriteRenderer renderer = visualAnimator.AuthoredSpriteRenderer;
 
-                if (renderer.sprite == null || AssetDatabase.GetAssetPath(renderer.sprite) != RuinedTransitHubSceneGenerator.ProtagonistMainSpritePath)
+                if (!visualAnimator.UsesPixelSpriteSet
+                    || renderer.sprite == null
+                    || AssetDatabase.GetAssetPath(renderer.sprite.texture) != RuinedTransitHubSceneGenerator.PixelProtagonistSheetPath)
                 {
-                    report.Error("Player renderer is not initialized with synaptrace-protagonist-main.");
+                    report.Error("Player renderer is not initialized from the pet-inspired pixel protagonist sheet.");
                 }
 
                 if (visualAnimator.AuthoredStaticSprite == null
-                    || AssetDatabase.GetAssetPath(visualAnimator.AuthoredStaticSprite) != RuinedTransitHubSceneGenerator.ProtagonistMainSpritePath)
+                    || AssetDatabase.GetAssetPath(visualAnimator.AuthoredStaticSprite.texture) != RuinedTransitHubSceneGenerator.PixelProtagonistSheetPath)
                 {
-                    report.Error("Player visual must retain synaptrace-protagonist-main as its non-idle fallback.");
+                    report.Error("Player visual must retain the pixel idle frame as its fallback.");
                 }
 
                 if (!visualAnimator.AuthoredSpriteNativeFacesRight
@@ -141,17 +145,12 @@ namespace Synaptrace.EditorTools
                     report.Error("Player root must remain positively scaled and must not be flipped for facing.");
                 }
 
-                Animator animator = visualAnimator.GetComponent<Animator>();
-
-                if (animator == null || animator.applyRootMotion)
-                {
-                    report.Error("Authored protagonist Animator must exist with root motion disabled.");
-                }
+                Vector3 expectedSpriteGrounding = new Vector3(0f, -0.095f, 0f);
 
                 if (visualAnimator.transform.localPosition != Vector3.zero
-                    || renderer.transform.localPosition != Vector3.zero)
+                    || Vector3.Distance(renderer.transform.localPosition, expectedSpriteGrounding) > Tolerance)
                 {
-                    report.Error("Authored protagonist visual children must remain at a constant zero local position.");
+                    report.Error("Authored protagonist sprite must retain its collider-foot grounding offset.");
                 }
             }
 
@@ -181,7 +180,7 @@ namespace Synaptrace.EditorTools
 
             foreach (BoxCollider2D collider in Object.FindObjectsByType<BoxCollider2D>(FindObjectsSortMode.None))
             {
-                if (!collider.name.StartsWith("THub_Geo_", System.StringComparison.Ordinal))
+                if (!IsGameplayGeometryName(collider.name))
                 {
                     continue;
                 }
@@ -275,6 +274,7 @@ namespace Synaptrace.EditorTools
             ExpectCount<GameManager>(report, 1, "GameManager");
             ExpectCount<LevelManager>(report, 1, "LevelManager");
             ExpectCount<PrototypeHUD>(report, 1, "PrototypeHUD");
+            ExpectCount<GoalZone>(report, 1, "campaign goal");
         }
 
         private static void ValidateStableIds(RuinedTransitHubValidationReport report)
@@ -307,6 +307,7 @@ namespace Synaptrace.EditorTools
                 RuinedTransitHubSceneGenerator.WreckageRouteId,
                 RuinedTransitHubSceneGenerator.SunkenRouteId,
                 RuinedTransitHubSceneGenerator.FacilityRouteId,
+                RuinedTransitHubSceneGenerator.BasinGoalId,
                 "spawn_hub_intro"
             };
 
@@ -339,7 +340,7 @@ namespace Synaptrace.EditorTools
 
         private static void ValidateDecoration(RuinedTransitHubValidationReport report)
         {
-            foreach (GameObject decoration in AllSceneGameObjects().Where(go => go.name.StartsWith("THub_Deco_")))
+            foreach (GameObject decoration in AllSceneGameObjects().Where(go => IsDecorationName(go.name)))
             {
                 if (decoration.GetComponentInChildren<Collider2D>(true) != null)
                 {
@@ -357,7 +358,7 @@ namespace Synaptrace.EditorTools
         {
             int groundLayer = LayerMask.NameToLayer("Ground");
 
-            foreach (GameObject geometry in AllSceneGameObjects().Where(go => go.name.StartsWith("THub_Geo_")))
+            foreach (GameObject geometry in AllSceneGameObjects().Where(go => IsGameplayGeometryName(go.name)))
             {
                 Collider2D collider = geometry.GetComponent<Collider2D>();
 
@@ -517,6 +518,8 @@ namespace Synaptrace.EditorTools
             ValidateAdjacent(report, "THub_Geo_DoorPassageFloor", "THub_Geo_SmallJumpTakeoff");
             ValidateAdjacent(report, "THub_Geo_SmallJumpLanding", "THub_Geo_ChamberFloor");
             ValidateAdjacent(report, "THub_Geo_ChamberFloor", "THub_Geo_BasinExitFloor");
+            ValidateAdjacent(report, "THub_Geo_BasinExitFloor", "WBasin_Geo_EntryDeck");
+            ValidateAdjacent(report, "WBasin_Geo_RaisedLanding", "WBasin_Geo_EncounterDeck");
         }
 
         private static void ValidateTriggers(RuinedTransitHubValidationReport report)
@@ -565,11 +568,100 @@ namespace Synaptrace.EditorTools
                     report.Error(requiredRoute + " has no route trigger.");
                 }
 
-                if (route.TerminalBlocker == null)
+                bool isOpenBasinConnection = requiredRoute == RuinedTransitHubSceneGenerator.WreckageRouteId;
+
+                if (isOpenBasinConnection && route.TerminalBlocker != null)
+                {
+                    report.Error(requiredRoute + " must remain physically open into the authored Wreckage Basin slice.");
+                }
+                else if (!isOpenBasinConnection && route.TerminalBlocker == null)
                 {
                     report.Error(requiredRoute + " has no visible terminal blocker.");
                 }
             }
+
+            WorldRouteDefinition futureRoute = routes.Values.FirstOrDefault(route => route.RouteId == "route_basin_to_future_regions");
+
+            if (futureRoute == null || futureRoute.TerminalBlocker == null)
+            {
+                report.Error("Wreckage Basin must end at a visible, collidable future-world seal.");
+            }
+        }
+
+        private static void ValidateEncounterSlice(RuinedTransitHubValidationReport report)
+        {
+            WorldEncounterZone[] boundaries = Object.FindObjectsByType<WorldEncounterZone>(FindObjectsSortMode.None);
+
+            if (boundaries.Count(item => item.EncounterId == RuinedTransitHubSceneGenerator.BasinEncounterId
+                    && item.BoundaryRole == EncounterBoundaryRole.Entry) != 1
+                || boundaries.Count(item => item.EncounterId == RuinedTransitHubSceneGenerator.BasinEncounterId
+                    && item.BoundaryRole == EncounterBoundaryRole.Completion) != 1)
+            {
+                report.Error("Wreckage Basin introductory encounter requires exactly one entry and one completion boundary.");
+            }
+
+            if (GameObject.Find("WBasin_Enemy_CorruptedSentinel_01") == null)
+            {
+                report.Error("Wreckage Basin introductory encounter enemy is missing.");
+            }
+
+            BoxCollider2D entry = FindBox("WBasin_Geo_EntryDeck");
+            BoxCollider2D landing = FindBox("WBasin_Geo_RaisedLanding");
+            BoxCollider2D encounter = FindBox("WBasin_Geo_EncounterDeck");
+            BoxCollider2D recovery = FindBox("WBasin_Geo_RecoveryDeck");
+
+            if (entry == null || landing == null || encounter == null || recovery == null)
+            {
+                report.Error("Wreckage Basin traversal geometry is incomplete.");
+                return;
+            }
+
+            float entryGap = landing.bounds.min.x - entry.bounds.max.x;
+            float recoveryGap = recovery.bounds.min.x - encounter.bounds.max.x;
+
+            if (Mathf.Abs(entryGap - 1.6f) > Tolerance || Mathf.Abs(recoveryGap - 2f) > Tolerance)
+            {
+                report.Error("Wreckage Basin measured jump gaps changed from 1.6 and 2.0 units.");
+            }
+        }
+
+        private static void ValidateLevelGoal(RuinedTransitHubValidationReport report)
+        {
+            GameObject goal = GameObject.Find("WBasin_Goal_ExitGate");
+
+            if (goal == null)
+            {
+                report.Error("Wreckage Basin campaign goal is missing.");
+                return;
+            }
+
+            BoxCollider2D collider = goal.GetComponent<BoxCollider2D>();
+
+            if (goal.layer != LayerMask.NameToLayer("Goal")
+                || collider == null
+                || !collider.isTrigger
+                || goal.GetComponent<GoalZone>() == null)
+            {
+                report.Error("Wreckage Basin campaign goal must be a Goal-layer trigger with GoalZone behavior.");
+            }
+
+            if (GameObject.Find("WBasin_Deco_ExitGateGlow") == null
+                || GameObject.Find("WBasin_Deco_ExitGateCore") == null)
+            {
+                report.Error("Wreckage Basin campaign goal is missing its visible exit-gate presentation.");
+            }
+        }
+
+        private static bool IsGameplayGeometryName(string name)
+        {
+            return name.StartsWith("THub_Geo_", System.StringComparison.Ordinal)
+                || name.StartsWith("WBasin_Geo_", System.StringComparison.Ordinal);
+        }
+
+        private static bool IsDecorationName(string name)
+        {
+            return name.StartsWith("THub_Deco_", System.StringComparison.Ordinal)
+                || name.StartsWith("WBasin_Deco_", System.StringComparison.Ordinal);
         }
 
         private static void ValidateAdjacent(RuinedTransitHubValidationReport report, string leftName, string rightName)

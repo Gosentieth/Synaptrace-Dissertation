@@ -11,8 +11,8 @@ namespace Synaptrace.Player
     public sealed class PlayerController : MonoBehaviour
     {
         [Header("Movement")]
-        [SerializeField] private float moveSpeed = 7f;
-        [SerializeField] private float jumpImpulse = 12f;
+        [SerializeField] private float moveSpeed = 9f;
+        [SerializeField] private float jumpImpulse = 13f;
         [SerializeField] private float maxFallSpeed = -18f;
 
         [Header("Ground Check")]
@@ -28,9 +28,9 @@ namespace Synaptrace.Player
         [SerializeField] private float wallJumpControlLockTime = 0.16f;
 
         [Header("Phase Dodge")]
-        [SerializeField] private float phaseSpeed = 11f;
+        [SerializeField] private float phaseSpeed = 15f;
         [SerializeField] private float phaseDuration = 0.22f;
-        [SerializeField] private float phaseCooldown = 0.8f;
+        [SerializeField] private float phaseCooldown = 0.6f;
 
         private Rigidbody2D body;
         private Collider2D bodyCollider;
@@ -136,6 +136,16 @@ namespace Synaptrace.Player
             }
         }
 
+        public void FaceAimDirection(float horizontalDirection)
+        {
+            if (Mathf.Abs(horizontalDirection) < 0.15f || IsPhasing || IsWallJumping)
+            {
+                return;
+            }
+
+            FacingDirection = Mathf.Sign(horizontalDirection);
+        }
+
         public void RespawnAt(Vector3 spawnPosition)
         {
             transform.position = spawnPosition;
@@ -223,7 +233,7 @@ namespace Synaptrace.Player
 
         private void ReadRestartInput()
         {
-            if (Input.GetKeyDown(KeyCode.R) && LevelManager.Instance != null)
+            if (Input.GetKeyDown(KeyCode.F5) && LevelManager.Instance != null)
             {
                 LevelManager.Instance.RestartLevelFromInput();
             }

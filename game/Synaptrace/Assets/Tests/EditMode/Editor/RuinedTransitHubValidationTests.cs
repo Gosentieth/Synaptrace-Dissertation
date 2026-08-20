@@ -42,6 +42,32 @@ namespace Synaptrace.EditorTools.Tests
         }
 
         [Test]
+        public void GeneratedWorldSliceOpensIntoMeasuredWreckageBasinEncounter()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            BuildSceneContents();
+
+            BoxCollider2D entry = GameObject.Find("WBasin_Geo_EntryDeck").GetComponent<BoxCollider2D>();
+            BoxCollider2D landing = GameObject.Find("WBasin_Geo_RaisedLanding").GetComponent<BoxCollider2D>();
+            BoxCollider2D encounter = GameObject.Find("WBasin_Geo_EncounterDeck").GetComponent<BoxCollider2D>();
+            BoxCollider2D recovery = GameObject.Find("WBasin_Geo_RecoveryDeck").GetComponent<BoxCollider2D>();
+
+            Assert.That(entry.bounds.min.x, Is.EqualTo(28f).Within(0.01f));
+            Assert.That(landing.bounds.min.x - entry.bounds.max.x, Is.EqualTo(1.6f).Within(0.01f));
+            Assert.That(recovery.bounds.min.x - encounter.bounds.max.x, Is.EqualTo(2f).Within(0.01f));
+            Assert.That(GameObject.Find("WBasin_Enemy_CorruptedSentinel_01"), Is.Not.Null);
+            GameObject goal = GameObject.Find("WBasin_Goal_ExitGate");
+            Type goalType = GetLoadedType("Synaptrace.Systems.GoalZone");
+            Assert.That(goal, Is.Not.Null);
+            Assert.That(goalType, Is.Not.Null);
+            Assert.That(goal.GetComponent(goalType), Is.Not.Null);
+
+            Type encounterType = GetLoadedType("Synaptrace.World.WorldEncounterZone");
+            Assert.That(encounterType, Is.Not.Null);
+            Assert.That(UnityEngine.Object.FindObjectsByType(encounterType, FindObjectsSortMode.None), Has.Length.EqualTo(2));
+        }
+
+        [Test]
         public void DoorwayValidationFailsWhenSolidBlockerIsInserted()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -60,7 +86,7 @@ namespace Synaptrace.EditorTools.Tests
         }
 
         [Test]
-        public void GeneratedHubUsesReadableCameraAndAuthoredProtagonist()
+        public void GeneratedHubUsesReadableCameraAndPixelCombatPresentation()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             BuildSceneContents();
@@ -68,26 +94,59 @@ namespace Synaptrace.EditorTools.Tests
             Camera camera = UnityEngine.Object.FindFirstObjectByType<Camera>();
             GameObject visualRoot = GameObject.Find("Visual Root - Protagonist");
             GameObject spriteObject = GameObject.Find("Protagonist Sprite");
+            GameObject weaponMount = GameObject.Find("Weapon Grip Mount");
 
             Assert.That(camera, Is.Not.Null);
             Assert.That(camera.orthographicSize, Is.EqualTo(3f).Within(0.01f));
             Assert.That(visualRoot, Is.Not.Null);
             Assert.That(spriteObject, Is.Not.Null);
+            Assert.That(weaponMount, Is.Not.Null);
             Assert.That(GameObject.Find("Visual Root - Tech Knight"), Is.Null);
             Assert.That(GameObject.Find("Knight Armour Body"), Is.Null);
 
             SpriteRenderer renderer = spriteObject.GetComponent<SpriteRenderer>();
             Assert.That(renderer, Is.Not.Null);
             Assert.That(renderer.sprite, Is.Not.Null);
-            Assert.That(renderer.sprite.pixelsPerUnit, Is.EqualTo(160f).Within(0.01f));
-            Assert.That(renderer.sprite.rect.size, Is.EqualTo(new Vector2(200f, 200f)));
+            Assert.That(renderer.sprite.pixelsPerUnit, Is.EqualTo(400f).Within(0.01f));
+            Assert.That(renderer.sprite.rect.size, Is.EqualTo(new Vector2(384f, 512f)));
             Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("Sprites/Default"));
             Assert.That(visualRoot.transform.lossyScale.x, Is.GreaterThan(0f));
             Animator animator = visualRoot.GetComponent<Animator>();
-            Assert.That(animator, Is.Not.Null);
-            Assert.That(animator.applyRootMotion, Is.False);
+            Assert.That(animator, Is.Null, "Pixel frames are selected directly by PlayerVisualAnimator.");
             Assert.That(visualRoot.transform.localPosition, Is.EqualTo(Vector3.zero));
-            Assert.That(spriteObject.transform.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(spriteObject.transform.localPosition, Is.EqualTo(new Vector3(0f, -0.095f, 0f)));
+            Component visualAnimator = visualRoot.GetComponent(GetLoadedType("Synaptrace.Player.PlayerVisualAnimator"));
+            Assert.That(visualAnimator, Is.Not.Null);
+            Assert.That(visualAnimator.GetType().GetProperty("PixelRunFrameCount").GetValue(visualAnimator), Is.EqualTo(8));
+            Assert.That(visualAnimator.GetType().GetProperty("PixelActionFrameCount").GetValue(visualAnimator), Is.EqualTo(8));
+            Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Presentation.PlayerPhaseTrailFx"), FindObjectsSortMode.None), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.WeaponPickup"), FindObjectsSortMode.None), Has.Length.EqualTo(4));
+            Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.PlayerWeaponController"), FindObjectsSortMode.None), Has.Length.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.EnemyHealth"), FindObjectsSortMode.None), Has.Length.EqualTo(3));
+            Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.EnemyHealthBar"), FindObjectsSortMode.None), Has.Length.EqualTo(3));
+
+            UnityEngine.Object[] enemyControllers = UnityEngine.Object.FindObjectsByType(
+                GetLoadedType("Synaptrace.Enemies.RushEnemyController"),
+                FindObjectsSortMode.None);
+
+            foreach (Component enemyController in enemyControllers.Cast<Component>())
+            {
+                string archetype = enemyController.GetType().GetProperty("Archetype").GetValue(enemyController).ToString();
+                Transform enemyVisual = enemyController.transform.Cast<Transform>()
+                    .First(child => child.name.EndsWith("Animated Pixel Visual", StringComparison.Ordinal));
+                SpriteRenderer enemyRenderer = enemyVisual.GetComponent<SpriteRenderer>();
+                BoxCollider2D enemyCollider = enemyController.GetComponent<BoxCollider2D>();
+
+                Assert.That(enemyRenderer.sprite, Is.Not.Null, archetype);
+                Assert.That(enemyRenderer.sprite.rect.size, Is.EqualTo(new Vector2(384f, 512f)), archetype);
+                Assert.That(enemyRenderer.sprite.pixelsPerUnit, Is.EqualTo(400f).Within(0.01f), archetype);
+                Assert.That(enemyRenderer.sprite.pivot.y, Is.LessThan(180f), archetype + " must use a foot-aligned pivot.");
+                Assert.That(enemyVisual.localPosition.y, Is.EqualTo(-enemyCollider.size.y * 0.5f - 0.08f).Within(0.01f), archetype);
+            }
+
+            GameObject brute = GameObject.Find("WBasin_Enemy_WreckageBrute_01");
+            Assert.That(brute.GetComponent<BoxCollider2D>().size, Is.EqualTo(new Vector2(1.5f, 1.7f)));
+            Assert.That(brute.transform.Find("Brute Animated Pixel Visual").localScale.x, Is.EqualTo(1.58f).Within(0.01f));
 
             foreach (BoxCollider2D collider in UnityEngine.Object.FindObjectsByType<BoxCollider2D>(FindObjectsSortMode.None)
                          .Where(candidate => candidate.name.StartsWith("THub_Geo_", StringComparison.Ordinal)))
@@ -109,6 +168,18 @@ namespace Synaptrace.EditorTools.Tests
             Assert.That(InvokeFacingRule(resolveFlip, -1f, true, false), Is.True, "Negative movement must flip native-right art.");
             Assert.That(InvokeFacingRule(resolveFlip, 0.05f, true, true), Is.True, "Dead-zone input must retain the previous flip state.");
             Assert.That(InvokeFacingRule(resolveFlip, 0f, true, false), Is.False, "Zero input must retain the previous flip state.");
+        }
+
+        [Test]
+        public void PixelCameraSnapPreservesDepthAndRoundsOnlyRenderAxes()
+        {
+            MethodInfo snap = GetLoadedType("Synaptrace.Presentation.PixelSnapCamera")
+                .GetMethod("SnapPosition", BindingFlags.Public | BindingFlags.Static);
+            Vector3 result = (Vector3)snap.Invoke(null, new object[] { new Vector3(1.031f, -0.081f, -10f), 18 });
+
+            Assert.That(result.x, Is.EqualTo(1.0555556f).Within(0.0001f));
+            Assert.That(result.y, Is.EqualTo(-0.0555556f).Within(0.0001f));
+            Assert.That(result.z, Is.EqualTo(-10f));
         }
 
         [Test]

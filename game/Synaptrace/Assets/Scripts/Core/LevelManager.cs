@@ -34,6 +34,7 @@ namespace Synaptrace.Core
             }
 
             Instance = this;
+            GameFlowController.EnsureExists();
         }
 
         private void Start()
@@ -59,6 +60,7 @@ namespace Synaptrace.Core
             MovePlayerToSpawn();
             levelActive = true;
             levelCompleted = false;
+            GameFlowController.EnsureExists().ApplyControlsToCurrentPlayer();
         }
 
         public void RegisterPlayerDeath(string sourceName, bool countsAsHazardHit)
@@ -117,6 +119,8 @@ namespace Synaptrace.Core
             {
                 gameManager.RegisterRetry(reason);
             }
+
+            GameFlowController.EnsureExists().ApplyControlsToCurrentPlayer();
         }
 
         public void CompleteLevel()

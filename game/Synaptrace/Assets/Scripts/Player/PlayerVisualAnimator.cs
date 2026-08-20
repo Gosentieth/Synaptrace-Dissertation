@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Synaptrace.Presentation;
 using UnityEngine;
 
 namespace Synaptrace.Player
@@ -27,6 +28,10 @@ namespace Synaptrace.Player
         [SerializeField] private Animator authoredSpriteAnimator;
         [SerializeField] private Sprite authoredStaticSprite;
         [SerializeField] private bool authoredSpriteNativeFacesRight = true;
+        [SerializeField] private bool usesPixelSpriteSet;
+        [SerializeField] private Sprite[] pixelRunSprites;
+        [SerializeField] private Sprite[] pixelActionSprites;
+        [SerializeField] private Transform weaponMount;
 
         private readonly Dictionary<Transform, int> partIndices = new Dictionary<Transform, int>();
         private Transform[] parts;
@@ -65,12 +70,69 @@ namespace Synaptrace.Player
         private bool groundStateInitialized;
         private bool wasGrounded;
         private bool visualsCached;
+        private int activePixelFrame;
+        private bool activePixelFrameIsRun;
+        private Vector3 currentPixelSpriteOffset;
+
+        private static readonly float[] RunGroundingOffsets =
+        {
+            -0.03f,
+            -0.06f,
+            -0.03f,
+            -0.04f,
+            -0.025f,
+            -0.035f,
+            -0.02f,
+            -0.04f
+        };
+
+        private static readonly float[] ActionGroundingOffsets =
+        {
+            -0.095f,
+            -0.095f,
+            -0.095f,
+            -0.095f,
+            -0.095f,
+            -0.14f,
+            -0.15f,
+            -0.14f
+        };
+
+        private static readonly Vector2[] RunGripOffsets =
+        {
+            new Vector2(0.27f, -0.01f),
+            new Vector2(0.26f, -0.01f),
+            new Vector2(0.17f, -0.02f),
+            new Vector2(0.15f, -0.02f),
+            new Vector2(0.27f, -0.01f),
+            new Vector2(0.26f, -0.01f),
+            new Vector2(0.18f, -0.02f),
+            new Vector2(0.15f, -0.02f)
+        };
+
+        private static readonly Vector2[] ActionGripOffsets =
+        {
+            new Vector2(0.29f, 0.01f),
+            new Vector2(0.25f, 0f),
+            new Vector2(0.26f, -0.02f),
+            new Vector2(0.20f, -0.05f),
+            new Vector2(0.28f, -0.06f),
+            new Vector2(0.26f, -0.15f),
+            new Vector2(0.27f, -0.19f),
+            new Vector2(0.20f, -0.02f)
+        };
 
         public VisualState CurrentState { get; private set; }
         public bool UsesAuthoredSprite => usesAuthoredSprite;
         public SpriteRenderer AuthoredSpriteRenderer => authoredSpriteRenderer;
         public Sprite AuthoredStaticSprite => authoredStaticSprite;
         public bool AuthoredSpriteNativeFacesRight => authoredSpriteNativeFacesRight;
+        public bool UsesPixelSpriteSet => usesPixelSpriteSet;
+        public int PixelRunFrameCount => pixelRunSprites != null ? pixelRunSprites.Length : 0;
+        public int PixelActionFrameCount => pixelActionSprites != null ? pixelActionSprites.Length : 0;
+        public int ActivePixelFrame => activePixelFrame;
+        public bool ActivePixelFrameIsRun => activePixelFrameIsRun;
+        public Transform WeaponMount => weaponMount;
 
         public const string IdleAnimatorParameter = "IsIdle";
 
@@ -80,6 +142,8 @@ namespace Synaptrace.Player
             {
                 controller = GetComponentInParent<PlayerController>();
             }
+
+            RestorePixelSpritesIfNeeded();
 
             CacheVisuals();
         }
@@ -101,6 +165,11 @@ namespace Synaptrace.Player
             VisualState previousState = CurrentState;
             CurrentState = ResolveState();
 
+            if (CurrentState == VisualState.Run && previousState != VisualState.Run)
+            {
+                runCycle = 0f;
+            }
+
             if (usesAuthoredSprite)
             {
                 ApplyAuthoredSpritePresentation();
@@ -108,11 +177,6 @@ namespace Synaptrace.Player
             }
 
             ResetVisuals();
-
-            if (CurrentState == VisualState.Run && previousState != VisualState.Run)
-            {
-                runCycle = 0f;
-            }
 
             ApplyState(CurrentState);
             ApplyRendererFeedback(CurrentState);
@@ -146,6 +210,31 @@ namespace Synaptrace.Player
                     controller != null ? controller.FacingDirection : 1f,
                     authoredSpriteNativeFacesRight,
                     authoredSpriteRenderer.flipX);
+            }
+        }
+
+        public void ConfigurePixelSprites(
+            PlayerController newController,
+            SpriteRenderer spriteRenderer,
+            Sprite[] runSprites,
+            Sprite[] actionSprites,
+            Transform newWeaponMount,
+            bool nativeFacesRight)
+        {
+            controller = newController;
+            authoredSpriteRenderer = spriteRenderer;
+            authoredStaticSprite = actionSprites != null && actionSprites.Length > 0 ? actionSprites[0] : null;
+            authoredSpriteNativeFacesRight = nativeFacesRight;
+            pixelRunSprites = runSprites;
+            pixelActionSprites = actionSprites;
+            weaponMount = newWeaponMount;
+            usesPixelSpriteSet = true;
+            usesAuthoredSprite = spriteRenderer != null;
+            CacheVisuals();
+
+            if (authoredSpriteRenderer != null)
+            {
+                authoredSpriteRenderer.sprite = authoredStaticSprite;
             }
         }
 
@@ -583,6 +672,12 @@ namespace Synaptrace.Player
                 authoredSpriteNativeFacesRight,
                 authoredSpriteRenderer.flipX);
 
+            if (usesPixelSpriteSet)
+            {
+                ApplyPixelSpritePresentation();
+                return;
+            }
+
             bool shouldPlayIdle = ShouldPlayIdleAnimation(CurrentState);
 
             if (authoredSpriteAnimator != null)
@@ -601,6 +696,177 @@ namespace Synaptrace.Player
             }
 
             ApplyRendererFeedback(CurrentState);
+        }
+
+        private void ApplyPixelSpritePresentation()
+        {
+            RestorePixelSpritesIfNeeded();
+            Sprite requestedSprite = GetActionSprite(0);
+            int requestedFrame = 0;
+            bool requestedRunFrame = false;
+
+            switch (CurrentState)
+            {
+                case VisualState.Run:
+                    float speedRatio = Mathf.Clamp(Mathf.Abs(controller.CurrentVelocity.x) / 9f, 0.72f, 1.3f);
+                    runCycle += Time.deltaTime * runFrequency * speedRatio;
+                    requestedFrame = Mathf.FloorToInt(runCycle) % 8;
+                    requestedSprite = GetRunSprite(requestedFrame);
+                    requestedRunFrame = true;
+                    break;
+                case VisualState.Jump:
+                case VisualState.WallJump:
+                    requestedFrame = controller.CurrentVelocity.y > 3f ? 2 : 3;
+                    requestedSprite = GetActionSprite(requestedFrame);
+                    break;
+                case VisualState.Fall:
+                    requestedFrame = 4;
+                    requestedSprite = GetActionSprite(requestedFrame);
+                    break;
+                case VisualState.Land:
+                    requestedFrame = 5;
+                    requestedSprite = GetActionSprite(requestedFrame);
+                    break;
+                case VisualState.WallSlide:
+                    requestedFrame = 4;
+                    requestedSprite = GetActionSprite(requestedFrame);
+                    break;
+                case VisualState.Phase:
+                    requestedFrame = 6;
+                    requestedSprite = GetActionSprite(requestedFrame);
+                    break;
+                case VisualState.Disabled:
+                    requestedFrame = 7;
+                    requestedSprite = GetActionSprite(requestedFrame);
+                    break;
+                case VisualState.Idle:
+                    requestedFrame = Mathf.FloorToInt(Time.time * 2f) % 2;
+                    requestedSprite = GetActionSprite(requestedFrame);
+                    break;
+            }
+
+            activePixelFrame = requestedFrame;
+            activePixelFrameIsRun = requestedRunFrame;
+            authoredSpriteRenderer.sprite = requestedSprite != null ? requestedSprite : GetActionSprite(0);
+            UpdatePixelSpriteGrounding(requestedRunFrame, requestedFrame);
+            authoredSpriteRenderer.color = CurrentState == VisualState.Phase
+                ? new Color(0.45f, 1f, 1f, 0.65f)
+                : (CurrentState == VisualState.Disabled ? new Color(0.65f, 0.7f, 0.78f, 0.72f) : Color.white);
+
+            float rotation = 0f;
+            float xScale = 1f;
+            float yScale = 1f;
+
+            if (CurrentState == VisualState.Land)
+            {
+                xScale = 1.04f;
+                yScale = 0.96f;
+            }
+            else if (CurrentState == VisualState.Phase)
+            {
+                xScale = 1.12f;
+                yScale = 0.9f;
+            }
+            else if (CurrentState == VisualState.WallSlide)
+            {
+                rotation = -7f * controller.FacingDirection;
+            }
+
+            transform.localPosition = rootBasePosition;
+            transform.localRotation = rootBaseRotation * Quaternion.Euler(0f, 0f, rotation);
+            transform.localScale = new Vector3(rootBaseScale.x * xScale, rootBaseScale.y * yScale, rootBaseScale.z);
+            UpdateWeaponMount(requestedRunFrame, requestedFrame);
+        }
+
+        private void RestorePixelSpritesIfNeeded()
+        {
+            if (!usesPixelSpriteSet)
+            {
+                return;
+            }
+
+            if (pixelRunSprites == null || pixelRunSprites.Length != 8 || pixelRunSprites[0] == null)
+            {
+                pixelRunSprites = new Sprite[8];
+
+                for (int i = 0; i < pixelRunSprites.Length; i++)
+                {
+                    pixelRunSprites[i] = PixelArtLibrary.GetPlayerRunFrame(i);
+                }
+            }
+
+            if (pixelActionSprites == null || pixelActionSprites.Length != 8 || pixelActionSprites[0] == null)
+            {
+                pixelActionSprites = new Sprite[8];
+
+                for (int i = 0; i < pixelActionSprites.Length; i++)
+                {
+                    pixelActionSprites[i] = PixelArtLibrary.GetPlayerActionFrame(i);
+                }
+            }
+
+            if (weaponMount == null)
+            {
+                weaponMount = transform.Find(PlayerVisualFactory.WeaponMountName);
+
+                if (weaponMount == null)
+                {
+                    GameObject mountObject = new GameObject(PlayerVisualFactory.WeaponMountName);
+                    mountObject.transform.SetParent(transform, false);
+                    weaponMount = mountObject.transform;
+                }
+            }
+
+            authoredStaticSprite = GetActionSprite(0);
+
+            if (authoredSpriteRenderer != null)
+            {
+                authoredSpriteRenderer.sprite = authoredStaticSprite;
+            }
+        }
+
+        private Sprite GetRunSprite(int index)
+        {
+            return pixelRunSprites != null && pixelRunSprites.Length > 0
+                ? pixelRunSprites[Mathf.Clamp(index, 0, pixelRunSprites.Length - 1)]
+                : null;
+        }
+
+        private Sprite GetActionSprite(int index)
+        {
+            return pixelActionSprites != null && pixelActionSprites.Length > 0
+                ? pixelActionSprites[Mathf.Clamp(index, 0, pixelActionSprites.Length - 1)]
+                : null;
+        }
+
+        private void UpdateWeaponMount(bool usesRunFrame, int frameIndex)
+        {
+            if (weaponMount == null)
+            {
+                return;
+            }
+
+            Vector2[] offsets = usesRunFrame ? RunGripOffsets : ActionGripOffsets;
+            Vector2 grip = offsets[Mathf.Clamp(frameIndex, 0, offsets.Length - 1)];
+            float facing = controller != null ? Mathf.Sign(controller.FacingDirection) : 1f;
+            weaponMount.localPosition = new Vector3(
+                grip.x * facing,
+                grip.y + currentPixelSpriteOffset.y,
+                0f);
+            weaponMount.localRotation = Quaternion.identity;
+            weaponMount.localScale = Vector3.one;
+        }
+
+        private void UpdatePixelSpriteGrounding(bool usesRunFrame, int frameIndex)
+        {
+            float[] offsets = usesRunFrame ? RunGroundingOffsets : ActionGroundingOffsets;
+            float y = offsets[Mathf.Clamp(frameIndex, 0, offsets.Length - 1)];
+            currentPixelSpriteOffset = new Vector3(0f, y, 0f);
+
+            if (authoredSpriteRenderer != null)
+            {
+                authoredSpriteRenderer.transform.localPosition = currentPixelSpriteOffset;
+            }
         }
 
         private void SetRootPose(float yOffset, float rotationDegrees, float xScale, float yScale)

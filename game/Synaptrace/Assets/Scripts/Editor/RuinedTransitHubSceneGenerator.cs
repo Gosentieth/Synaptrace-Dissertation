@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using System.IO;
 using Synaptrace.Adaptation;
+using Synaptrace.Combat;
 using Synaptrace.Core;
+using Synaptrace.Enemies;
 using Synaptrace.Player;
+using Synaptrace.Presentation;
 using Synaptrace.Systems;
 using Synaptrace.Telemetry;
 using Synaptrace.UI;
@@ -26,11 +29,18 @@ namespace Synaptrace.EditorTools
         public const string FacilityRouteId = "route_hub_to_neural_facility";
         public const string MainDoorOpeningId = "opening_hub_main_door";
         public const string MandatoryJumpLinkId = "link_hub_intro_small_jump";
+        public const string WreckageRegionId = "wreckage_basin";
+        public const string BasinTraversalZoneId = "basin_entry_traversal";
+        public const string BasinEncounterZoneId = "basin_intro_combat_zone";
+        public const string BasinEncounterId = "encounter_basin_corrupted_sentinel_01";
+        public const string BasinCompletionZoneId = "basin_intro_complete";
+        public const string BasinGoalId = "goal_basin_exit_gate";
         public const string ProtagonistArtFolder = "Assets/Art/Player/Protagonist/Resources/Synaptrace/Player";
         public const string ProtagonistMainSpritePath = ProtagonistArtFolder + "/synaptrace-protagonist-main.png";
         public const string ProtagonistStaticClipPath = "Assets/Animations/Player/ProtagonistStatic.anim";
         public const string ProtagonistIdleClipPath = "Assets/Animations/Player/ProtagonistIdleBreathing.anim";
         public const string ProtagonistControllerPath = "Assets/Animations/Player/Resources/Synaptrace/Player/Protagonist.controller";
+        public const string PixelProtagonistSheetPath = "Assets/Resources/Synaptrace/Pixel/synaptrace-rabbit-thiren-action-sheet.png";
         public const float ProtagonistPixelsPerUnit = 160f;
         public const float HubCameraOrthographicSize = 3f;
 
@@ -154,13 +164,6 @@ namespace Synaptrace.EditorTools
                 new Vector2(2.8f, 0.45f));
             TintRenderer(doorHeader.gameObject, new Color(0.3f, 0.32f, 0.34f, 1f));
 
-            BoxCollider2D wreckageBlocker = CreateGround(
-                geometryRoot,
-                "THub_Geo_WreckageStubTerminalBlocker",
-                new Vector2(28.25f, 1.225f),
-                new Vector2(0.5f, 1.8f));
-            TintRenderer(wreckageBlocker.gameObject, new Color(0.28f, 0.2f, 0.15f, 1f));
-
             BoxCollider2D sunkenBlocker = CreateGround(
                 geometryRoot,
                 "THub_Geo_SunkenDistrictLockedGate",
@@ -202,7 +205,6 @@ namespace Synaptrace.EditorTools
             TintGround(optionalLedgeA, optionalFill, optionalEdge);
             TintGround(optionalLedgeB, optionalFill, optionalEdge);
             TintGround(optionalRejoin, optionalFill, optionalEdge);
-            TintGround(wreckageBlocker, new Color(0.5f, 0.35f, 0.16f, 1f), new Color(1f, 0.65f, 0.2f, 1f));
             TintGround(sunkenBlocker, new Color(0.42f, 0.19f, 0.21f, 1f), new Color(1f, 0.28f, 0.3f, 1f));
             TintGround(facilityBlocker, new Color(0.42f, 0.18f, 0.35f, 1f), new Color(0.95f, 0.2f, 0.62f, 1f));
 
@@ -214,8 +216,10 @@ namespace Synaptrace.EditorTools
             CreateZones(metadataRoot);
             CreateOpening(metadataRoot, doorFloor);
             CreateTraversalLinks(metadataRoot, chamberFloor, takeoff, landing, optionalBase, optionalLedgeA, optionalLedgeB, optionalRejoin);
-            CreateRoutes(metadataRoot, wreckageBlocker, sunkenBlocker, facilityBlocker);
+            CreateRoutes(metadataRoot, sunkenBlocker, facilityBlocker);
             CreateDecoration(decorationRoot);
+            CreateWreckageBasin(root, geometryRoot, metadataRoot, decorationRoot);
+            CreateWeaponPickups(metadataRoot);
 
             Selection.activeObject = root.gameObject;
         }
@@ -245,6 +249,7 @@ namespace Synaptrace.EditorTools
             systemsObject.AddComponent<GameManager>();
             LevelManager levelManager = systemsObject.AddComponent<LevelManager>();
             systemsObject.AddComponent<PrototypeHUD>();
+            systemsObject.AddComponent<PixelWorldStyler>();
             SetSerializedString(levelManager, "levelId", "RuinedTransitHub-01");
         }
 
@@ -267,6 +272,8 @@ namespace Synaptrace.EditorTools
 
             GameObject visualRoot = PlayerVisualFactory.Create(playerObject.transform, controller);
             visualRoot.GetComponentInChildren<SpriteRenderer>().sharedMaterial = editorUnlitMaterial;
+            playerObject.AddComponent<PlayerWeaponController>();
+            playerObject.AddComponent<PlayerPhaseTrailFx>();
         }
 
         private static GameObject CreatePlayerVisual(Transform parent)
@@ -348,7 +355,8 @@ namespace Synaptrace.EditorTools
 
             CameraFollow2D cameraFollow = cameraObject.AddComponent<CameraFollow2D>();
             PlayerController player = Object.FindFirstObjectByType<PlayerController>();
-            cameraFollow.Configure(player.transform, new Vector3(1.4f, 1.05f, -10f), 6.5f, new Vector2(1.4f, -0.55f), new Vector2(25.5f, 2.65f));
+            cameraFollow.Configure(player.transform, new Vector3(1.4f, 1.05f, -10f), 6.5f, new Vector2(1.4f, -0.55f), new Vector2(55f, 3.2f));
+            cameraObject.AddComponent<PixelSnapCamera>();
         }
 
         private static void CreateFallReset(Transform parent)
@@ -356,9 +364,9 @@ namespace Synaptrace.EditorTools
             GameObject fallReset = new GameObject("THub_Hazard_FallReset");
             fallReset.layer = LayerMask.NameToLayer("Hazard");
             fallReset.transform.SetParent(parent, true);
-            fallReset.transform.position = new Vector3(13.6f, -4.2f, 0f);
+            fallReset.transform.position = new Vector3(27.5f, -4.2f, 0f);
             BoxCollider2D collider = fallReset.AddComponent<BoxCollider2D>();
-            collider.size = new Vector2(31f, 0.7f);
+            collider.size = new Vector2(62f, 0.7f);
             collider.isTrigger = true;
             fallReset.AddComponent<Hazard>().ConfigureForEditor("Ruined Transit Hub fall reset", false);
             AddStableId(fallReset, "hazard_hub_fall_reset", WorldStableIdKind.Validation);
@@ -405,11 +413,127 @@ namespace Synaptrace.EditorTools
             CreateTraversalLink(parent, "THub_Link_OptionalRoute_Rejoin", "link_hub_optional_elevated_rejoin", false, true, optionalLedgeB, optionalRejoin, 0f, -1f, 1.5f, 1.5f);
         }
 
-        private static void CreateRoutes(Transform parent, Collider2D wreckageBlocker, Collider2D sunkenBlocker, Collider2D facilityBlocker)
+        private static void CreateRoutes(Transform parent, Collider2D sunkenBlocker, Collider2D facilityBlocker)
         {
-            CreateRoute(parent, "THub_Route_WreckageBasin", WreckageRouteId, WorldRouteStatus.OpenStub, new Vector2(26.6f, 0.65f), new Vector2(1.6f, 0.5f), wreckageBlocker);
+            CreateRoute(parent, "THub_Route_WreckageBasin", WreckageRouteId, WorldRouteStatus.OpenStub, new Vector2(27.2f, 0.85f), new Vector2(0.8f, 0.6f), null);
             CreateRoute(parent, "THub_Route_SunkenDistrictLocked", SunkenRouteId, WorldRouteStatus.Locked, new Vector2(21.25f, 0.65f), new Vector2(0.9f, 0.5f), sunkenBlocker);
             CreateRoute(parent, "THub_Route_NeuralFacilitySealed", FacilityRouteId, WorldRouteStatus.Sealed, new Vector2(18.75f, 0.65f), new Vector2(0.9f, 0.5f), facilityBlocker);
+        }
+
+        private static void CreateWreckageBasin(Transform root, Transform geometry, Transform metadata, Transform decoration)
+        {
+            Transform basinRoot = CreateContainer("WreckageBasin_Root", root);
+            AddStableId(basinRoot.gameObject, WreckageRegionId, WorldStableIdKind.Region);
+
+            BoxCollider2D entry = CreateGround(geometry, "WBasin_Geo_EntryDeck", new Vector2(31f, 0.05f), new Vector2(6f, FloorHeight));
+            BoxCollider2D landing = CreateGround(geometry, "WBasin_Geo_RaisedLanding", new Vector2(37.6f, 0.375f), new Vector2(4f, FloorHeight));
+            BoxCollider2D encounter = CreateGround(geometry, "WBasin_Geo_EncounterDeck", new Vector2(44.8f, 0.375f), new Vector2(10.4f, FloorHeight));
+            BoxCollider2D recovery = CreateGround(geometry, "WBasin_Geo_RecoveryDeck", new Vector2(55f, 0.05f), new Vector2(6f, FloorHeight));
+            BoxCollider2D terminal = CreateGround(geometry, "WBasin_Geo_TerminalBulkhead", new Vector2(58.3f, 1.225f), new Vector2(0.6f, 1.8f));
+
+            Color basinFill = new Color(0.48f, 0.39f, 0.27f, 1f);
+            Color basinEdge = new Color(1f, 0.68f, 0.22f, 1f);
+            TintGround(entry, basinFill, basinEdge);
+            TintGround(landing, basinFill, basinEdge);
+            TintGround(encounter, new Color(0.38f, 0.31f, 0.27f, 1f), new Color(1f, 0.42f, 0.28f, 1f));
+            TintGround(recovery, basinFill, basinEdge);
+            TintGround(terminal, new Color(0.42f, 0.2f, 0.2f, 1f), new Color(1f, 0.25f, 0.3f, 1f));
+
+            CreateTraversalLink(metadata, "WBasin_Link_EntryJump", "link_basin_entry_jump", true, false, entry, landing, 1.6f, 0.325f, 2f, 2.2f);
+            CreateTraversalLink(metadata, "WBasin_Link_RecoveryJump", "link_basin_recovery_jump", true, false, encounter, recovery, 2f, -0.325f, 2f, 2.2f);
+            CreateZoneForRegion(metadata, "WBasin_Zone_EntryTraversal", WreckageRegionId, BasinTraversalZoneId, new Vector2(31f, 1f), new Vector2(4.8f, 1.2f), false);
+            CreateZoneForRegion(metadata, "WBasin_Zone_Combat", WreckageRegionId, BasinEncounterZoneId, new Vector2(45f, 1.35f), new Vector2(8f, 1.1f), false);
+            CreateZoneForRegion(metadata, "WBasin_Zone_Complete", WreckageRegionId, BasinCompletionZoneId, new Vector2(55f, 1f), new Vector2(2f, 1.2f), false);
+            CreateEncounterBoundary(metadata, "WBasin_Encounter_Entry", new Vector2(40.4f, 1.4f), EncounterBoundaryRole.Entry);
+            CreateEncounterBoundary(metadata, "WBasin_Encounter_Complete", new Vector2(50.7f, 1.4f), EncounterBoundaryRole.Completion);
+            CreateRouteForRegion(metadata, "WBasin_Route_FutureWorld", WreckageRegionId, "route_basin_to_future_regions", WorldRouteStatus.Sealed, new Vector2(57.2f, 0.85f), new Vector2(0.8f, 0.6f), terminal);
+            CreateLevelGoal(metadata, decoration);
+
+            CreateEnemy(basinRoot, "WBasin_Enemy_NeuralSkitter_01", new Vector2(42f, 1.15f), EnemyArchetype.Skitter, "enemy_basin_neural_skitter_01");
+            CreateEnemy(basinRoot, "WBasin_Enemy_CorruptedSentinel_01", new Vector2(45.2f, 1.25f), EnemyArchetype.Sentinel, "enemy_basin_corrupted_sentinel_01");
+            CreateEnemy(basinRoot, "WBasin_Enemy_WreckageBrute_01", new Vector2(48.4f, 1.38f), EnemyArchetype.Brute, "enemy_basin_wreckage_brute_01");
+            CreateDecorationSprite(decoration, "WBasin_Deco_Backdrop", new Vector2(43f, 1.8f), new Vector2(30f, 5.8f), new Color(0.18f, 0.14f, 0.11f, 1f), -30);
+            CreateDecorationSprite(decoration, "WBasin_Deco_BuriedTransitHull", new Vector2(42f, 2.3f), new Vector2(8f, 2.2f), new Color(0.28f, 0.24f, 0.22f, 0.85f), -10);
+            CreateDecorationSprite(decoration, "WBasin_Deco_EncounterSignal", new Vector2(45f, 2.55f), new Vector2(5.5f, 0.12f), new Color(1f, 0.32f, 0.25f, 1f), 2);
+            CreateDecorationSprite(decoration, "WBasin_Deco_TerminalSeal", new Vector2(57.8f, 2.2f), new Vector2(0.8f, 1.8f), new Color(1f, 0.2f, 0.24f, 0.65f), 2);
+        }
+
+        private static void CreateLevelGoal(Transform metadata, Transform decoration)
+        {
+            GameObject goal = new GameObject("WBasin_Goal_ExitGate");
+            goal.layer = LayerMask.NameToLayer("Goal");
+            goal.transform.SetParent(metadata, true);
+            goal.transform.position = new Vector3(56.55f, 1.08f, 0f);
+
+            BoxCollider2D collider = goal.AddComponent<BoxCollider2D>();
+            collider.size = new Vector2(0.8f, 1.35f);
+            collider.isTrigger = true;
+            goal.AddComponent<GoalZone>();
+            AddStableId(goal, BasinGoalId, WorldStableIdKind.Goal);
+
+            CreateDecorationSprite(
+                decoration,
+                "WBasin_Deco_ExitGateGlow",
+                new Vector2(56.55f, 1.08f),
+                new Vector2(1.25f, 1.8f),
+                new Color(0.12f, 0.92f, 0.82f, 0.32f),
+                3);
+            CreateDecorationSprite(
+                decoration,
+                "WBasin_Deco_ExitGateCore",
+                new Vector2(56.55f, 1.08f),
+                new Vector2(0.32f, 1.45f),
+                new Color(0.58f, 1f, 0.9f, 0.95f),
+                4);
+        }
+
+        private static void CreateEncounterBoundary(Transform parent, string name, Vector2 position, EncounterBoundaryRole role)
+        {
+            GameObject boundary = new GameObject(name);
+            boundary.transform.SetParent(parent, true);
+            boundary.transform.position = position;
+            BoxCollider2D collider = boundary.AddComponent<BoxCollider2D>();
+            collider.size = new Vector2(0.35f, 1.2f);
+            collider.isTrigger = true;
+            boundary.AddComponent<WorldEncounterZone>().ConfigureForEditor(WreckageRegionId, BasinEncounterZoneId, BasinEncounterId, "static", role);
+            AddStableId(boundary, name.ToLowerInvariant(), WorldStableIdKind.Encounter);
+        }
+
+        private static void CreateEnemy(Transform parent, string objectName, Vector2 position, EnemyArchetype archetype, string stableId)
+        {
+            GameObject enemy = new GameObject(objectName);
+            enemy.transform.SetParent(parent, true);
+            enemy.transform.position = position;
+            Rigidbody2D body = enemy.AddComponent<Rigidbody2D>();
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.interpolation = RigidbodyInterpolation2D.Interpolate;
+            body.constraints = RigidbodyConstraints2D.FreezeRotation;
+            BoxCollider2D collider = enemy.AddComponent<BoxCollider2D>();
+            EnemyVisualFactory.ConfigureCollider(collider, archetype);
+            Transform visual = EnemyVisualFactory.Create(enemy.transform, archetype);
+            enemy.AddComponent<EnemyHealth>();
+            enemy.AddComponent<RushEnemyController>().Configure(Object.FindFirstObjectByType<PlayerController>(), visual, archetype);
+            AddStableId(enemy, stableId, WorldStableIdKind.Encounter);
+        }
+
+        private static void CreateWeaponPickups(Transform parent)
+        {
+            Transform pickupRoot = CreateContainer("THub_WeaponPickups", parent);
+            CreateWeaponPickup(pickupRoot, "THub_Pickup_SMG", new Vector2(3.1f, 0.65f), WeaponType.Smg);
+            CreateWeaponPickup(pickupRoot, "THub_Pickup_Shotgun", new Vector2(12f, 0.65f), WeaponType.Shotgun);
+            CreateWeaponPickup(pickupRoot, "THub_Pickup_HeavySniper", new Vector2(20f, 2.55f), WeaponType.HeavySniper);
+            CreateWeaponPickup(pickupRoot, "WBasin_Pickup_LMG", new Vector2(37.5f, 1.25f), WeaponType.Lmg);
+        }
+
+        private static void CreateWeaponPickup(Transform parent, string name, Vector2 position, WeaponType type)
+        {
+            GameObject pickup = new GameObject(name);
+            pickup.transform.SetParent(parent, true);
+            pickup.transform.position = position;
+            CircleCollider2D collider = pickup.AddComponent<CircleCollider2D>();
+            collider.radius = 0.48f;
+            collider.isTrigger = true;
+            pickup.AddComponent<WeaponPickup>().Configure(type);
         }
 
         private static void CreateDecoration(Transform parent)
@@ -451,13 +575,18 @@ namespace Synaptrace.EditorTools
 
         private static void CreateZone(Transform parent, string name, string zoneId, Vector2 position, Vector2 size, bool optional)
         {
+            CreateZoneForRegion(parent, name, RegionId, zoneId, position, size, optional);
+        }
+
+        private static void CreateZoneForRegion(Transform parent, string name, string regionId, string zoneId, Vector2 position, Vector2 size, bool optional)
+        {
             GameObject zone = new GameObject(name);
             zone.transform.SetParent(parent, true);
             zone.transform.position = position;
             BoxCollider2D collider = zone.AddComponent<BoxCollider2D>();
             collider.size = size;
             collider.isTrigger = true;
-            zone.AddComponent<WorldZoneDefinition>().ConfigureForEditor(RegionId, zoneId, optional);
+            zone.AddComponent<WorldZoneDefinition>().ConfigureForEditor(regionId, zoneId, optional);
             AddStableId(zone, zoneId, WorldStableIdKind.Zone);
         }
 
@@ -471,13 +600,18 @@ namespace Synaptrace.EditorTools
 
         private static void CreateRoute(Transform parent, string name, string routeId, WorldRouteStatus status, Vector2 position, Vector2 size, Collider2D blocker)
         {
+            CreateRouteForRegion(parent, name, RegionId, routeId, status, position, size, blocker);
+        }
+
+        private static void CreateRouteForRegion(Transform parent, string name, string regionId, string routeId, WorldRouteStatus status, Vector2 position, Vector2 size, Collider2D blocker)
+        {
             GameObject route = new GameObject(name);
             route.transform.SetParent(parent, true);
             route.transform.position = position;
             BoxCollider2D collider = route.AddComponent<BoxCollider2D>();
             collider.size = size;
             collider.isTrigger = true;
-            route.AddComponent<WorldRouteDefinition>().ConfigureForEditor(RegionId, routeId, status, collider, blocker);
+            route.AddComponent<WorldRouteDefinition>().ConfigureForEditor(regionId, routeId, status, collider, blocker);
             AddStableId(route, routeId, WorldStableIdKind.Route);
         }
 
