@@ -40,7 +40,7 @@ namespace Synaptrace.EditorTools
         public const string ProtagonistStaticClipPath = "Assets/Animations/Player/ProtagonistStatic.anim";
         public const string ProtagonistIdleClipPath = "Assets/Animations/Player/ProtagonistIdleBreathing.anim";
         public const string ProtagonistControllerPath = "Assets/Animations/Player/Resources/Synaptrace/Player/Protagonist.controller";
-        public const string PixelProtagonistSheetPath = "Assets/Resources/Synaptrace/Pixel/synaptrace-rabbit-thiren-action-sheet.png";
+        public const string PixelProtagonistSheetPath = "Assets/Resources/Synaptrace/Pixel/synaptrace-signal-android-action-sheet.png";
         public const float ProtagonistPixelsPerUnit = 160f;
         public const float HubCameraOrthographicSize = 3f;
 

@@ -9,7 +9,7 @@ namespace Synaptrace.Player
         public const string VisualRootName = "Visual Root - Protagonist";
         public const string SpriteObjectName = "Protagonist Sprite";
         public const string WeaponMountName = "Weapon Grip Mount";
-        public const string MainSpriteResourcePath = "Synaptrace/Pixel/synaptrace-rabbit-thiren-action-sheet";
+        public const string MainSpriteResourcePath = "Synaptrace/Pixel/synaptrace-signal-android-action-sheet";
         public const bool ArtworkNativeFacesRight = true;
         public const int PlayerSortingOrder = 20;
 

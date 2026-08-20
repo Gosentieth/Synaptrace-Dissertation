@@ -20,18 +20,18 @@ This document describes the first playable Unity foundation for Synaptrace, the 
 
 The prototype now has a cleaner, slightly futuristic visual identity:
 
-- The player is an original female gothic tech-knight with a narrower shoulder line, shaped chest armour, defined waist and hip guards, longer articulated limbs, helmet, ponytail, crimson circuit-lined cape, neon visor, chest core, and armour runes.
+- The player is an original signal android with a compact white-and-charcoal combat chassis, cyan neural highlights, a magenta phase accent, and readable silhouettes across run and action states.
 - Platforms use dark panel bases, cyan top highlights, side edge glows, lower shadows, and segmented panel seams.
 - Hazards use red energy-field styling with spike silhouettes and warning strips.
 - The finish object is a cyan portal/data gate with pylons, a glow aura, and a central data core.
 - The background is a dark simulation space with subtle grid lines, distant panels, low-alpha data nodes, and gothic data-tower silhouettes.
 - The HUD uses a compact dark panel with lighter cyan text while preserving all telemetry fields.
 
-All current visuals are original procedural sprites generated at runtime by `RuntimePrototypeBootstrapper`. No external art assets were downloaded or imported.
+The protagonist, weapons, enemies, and environment presentation use original project sprite assets, while some supporting shapes and effects are still created at runtime. No external character art is shipped in the game.
 
 ## Player animation and phase milestone
 
-`PlayerVisualAnimator` uses lightweight procedural transform and colour animation because the player is still generated at runtime. The visual hierarchy now acts as a small rig: each arm has an upper-arm and forearm pivot, while each leg has upper-leg and lower-leg pivots plus an independently posed boot. It reads public movement state without changing physics. Current visual states are idle, run, jump, fall, landing, wall slide, wall jump, phase, and a generic disabled pose used when controls are locked. Run animation includes opposing arm and leg swings with knee flexion; jump and fall use different silhouettes; wall actions use braced/tucked poses; and landing briefly compresses the body and bends both knees.
+`PlayerVisualAnimator` reads public movement state without changing physics and selects frames from the signal android's eight-frame run and action sheets. Current visual states are idle, run, jump, fall, landing, wall slide, wall jump, phase, and a generic disabled pose used when controls are locked. Facing is handled by mirroring the sprite, while a dedicated weapon mount tracks the hand position for each frame.
 
 Pressing either `Shift` key starts a `0.22` second horizontal phase at speed `11` with a `0.8` second start-to-start cooldown. Direction follows current movement input or the last facing direction. The player collider remains solid against platforms and hazards; enemy contact logic alone treats the player as intangible during the phase. Hazards and the fall reset remain lethal.
 
@@ -92,7 +92,7 @@ Controls:
 
 - `RuntimePrototypeBootstrapper.cs`: Builds the playable prototype objects at runtime so the scene can run even before authored art and prefab workflows are finalised.
 - `PlayerController.cs`: Handles movement, ground jumping, wall sliding, wall jumping, ground/wall detection, respawning, and jump telemetry.
-- `PlayerVisualAnimator.cs`: Applies procedural visual states to the runtime-created knight without affecting physics.
+- `PlayerVisualAnimator.cs`: Selects signal-android run and action frames without affecting physics.
 - `LevelManager.cs`: Owns level start, death, retry, respawn, and completion flow.
 - `GameManager.cs`: Coordinates high-level run events, debug logs, HUD status, and telemetry calls.
 - `TelemetryTracker.cs`: Stores the current run telemetry snapshot and JSON debug output.
@@ -119,13 +119,12 @@ No reinforcement learning is implemented yet. The current design keeps adaptatio
 ## Asset licences and credits
 
 - External assets: none.
-- Current visuals: original procedural runtime sprites created in this repository.
+- Current visuals: original project sprites and supporting procedural presentation created in this repository.
 - Licence implications: no third-party art licence requirements for the current Layer 1 visual pass.
 
 ## Known limitations
 
-- There are no authored sprite sheets yet.
-- Player animation remains procedural; the runtime rig now has articulated elbows, knees, airborne poses, and landing feedback, but there are still no authored clips or Animator Controller.
+- The player uses direct sprite-frame selection rather than a conventional clip-driven Animator pipeline.
 - Wall slide and wall jump are functional but intentionally simple; there is no wall coyote time, stamina, or wall-climb system yet.
 - Surface modifiers are structurally ready, but water, oil, wet-wall, and sticky-wall presets have not been authored into levels yet.
 - Platform and hazard visuals are generated from simple procedural sprites, not final art.

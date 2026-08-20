@@ -7,8 +7,8 @@ namespace Synaptrace.Presentation
 {
     public static class PixelArtLibrary
     {
-        private const string PlayerRunSheetPath = "Synaptrace/Pixel/synaptrace-rabbit-thiren-run-sheet";
-        private const string PlayerActionSheetPath = "Synaptrace/Pixel/synaptrace-rabbit-thiren-action-sheet";
+        private const string PlayerRunSheetPath = "Synaptrace/Pixel/synaptrace-signal-android-run-sheet";
+        private const string PlayerActionSheetPath = "Synaptrace/Pixel/synaptrace-signal-android-action-sheet";
         private const string WeaponSheetPath = "Synaptrace/Pixel/synaptrace-pixel-weapons-sheet";
         private const string EnemySheetPath = "Synaptrace/Pixel/synaptrace-pixel-enemies-sheet";
         private const string SkitterAnimationPath = "Synaptrace/Pixel/synaptrace-enemy-skitter-animation-sheet";
@@ -48,7 +48,7 @@ namespace Synaptrace.Presentation
                     Resources.Load<Texture2D>(PlayerRunSheetPath),
                     4,
                     2,
-                    "Rabbit Thiren Run",
+                    "Signal Android Run",
                     400f);
             }
 
@@ -65,7 +65,7 @@ namespace Synaptrace.Presentation
                     Resources.Load<Texture2D>(PlayerActionSheetPath),
                     4,
                     2,
-                    "Rabbit Thiren Action",
+                    "Signal Android Action",
                     400f);
             }
 

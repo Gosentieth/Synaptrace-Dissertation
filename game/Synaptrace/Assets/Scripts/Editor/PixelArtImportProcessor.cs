@@ -29,7 +29,7 @@ namespace Synaptrace.EditorTools
         private void OnPostprocessTexture(Texture2D texture)
         {
             bool isGeneratedCharacterSheet = assetPath.Contains(
-                "synaptrace-rabbit-thiren-",
+                "synaptrace-signal-android-",
                 System.StringComparison.Ordinal);
             bool isGeneratedEnemySheet = assetPath.Contains(
                 "synaptrace-enemy-",

@@ -2,7 +2,7 @@
 
 The playable prototype is documented in `docs/unity-prototype-foundation.md` at the repository root.
 
-Open `Assets/Scenes/Main.unity` and press Play. The scene uses `RuntimePrototypeBootstrapper` to create the expanded level, female tech-knight, corrupted sentinel enemy, styled platforms, hazards, elevated finish portal, gothic simulation background, managers, HUD, and telemetry objects at runtime.
+Open `Assets/Scenes/Main.unity` and press Play. The scene uses `RuntimePrototypeBootstrapper` to create the expanded level, signal-android protagonist, corrupted sentinel enemy, styled platforms, hazards, elevated finish portal, gothic simulation background, managers, HUD, and telemetry objects at runtime.
 
 The player supports slow wall sliding, wall jumping, and a short phase dodge on either `Shift` key. The phase passes through and temporarily stuns enemies, but it does not bypass platforms and does not protect against spike or fall hazards.
 
@@ -12,4 +12,4 @@ The current level route is intentionally wider and more vertical than the origin
 
 Both wall-jump entrances now use raised entrance walls above continuous safe floors. The player can walk naturally into each shaft, use the opposing walls and recovery ledge, and exit toward the next route without climbing an exterior wall or crossing a blocked transition.
 
-`PlayerVisualAnimator` drives a lightweight articulated rig with separate upper and lower arms and legs. It provides procedural idle, run, jump, fall, landing, wall-slide, wall-jump, phase, and disabled-state poses without modifying the player collider or physics. The revised knight uses a narrower shoulder line, shaped torso and waist armour, hip guards, visible elbow and knee motion, distinct jump/fall silhouettes, and a brief landing reaction. Dodge count is included in the existing in-memory telemetry snapshot and HUD.
+`PlayerVisualAnimator` drives the original signal-android sprite set. It selects frames for idle, run, jump, fall, landing, wall slide, wall jump, phase, and disabled states without modifying the player collider or physics. The action silhouettes and run cycle are contained in two eight-frame sheets under `Assets/Resources/Synaptrace/Pixel`. Dodge count is included in the existing in-memory telemetry snapshot and HUD.
