@@ -161,11 +161,46 @@ namespace Synaptrace.EditorTools
 
                 tile.sprite = sprites[i];
                 tile.color = Color.white;
-                tile.transform = Matrix4x4.identity;
+                tile.transform = Matrix4x4.Scale(ResolveTileOverlapScale(i));
                 tile.flags = TileFlags.LockColor | TileFlags.LockTransform;
                 tile.colliderType = Tile.ColliderType.None;
                 EditorUtility.SetDirty(tile);
             }
+        }
+
+        public static Vector3 ResolveTileOverlapScale(int tileIndex)
+        {
+            if (tileIndex >= 0 && tileIndex <= 3)
+            {
+                return new Vector3(1.32f, 1.18f, 1f);
+            }
+
+            if (tileIndex >= 4 && tileIndex <= 6)
+            {
+                return new Vector3(1.18f, 1.32f, 1f);
+            }
+
+            if (tileIndex >= 7 && tileIndex <= 9)
+            {
+                return new Vector3(1.3f, 1.3f, 1f);
+            }
+
+            if (tileIndex >= 12 && tileIndex <= 17)
+            {
+                return new Vector3(1.22f, 1.22f, 1f);
+            }
+
+            if (tileIndex == 20)
+            {
+                return new Vector3(1.3f, 1.34f, 1f);
+            }
+
+            if (tileIndex == 21)
+            {
+                return new Vector3(1.28f, 1.36f, 1f);
+            }
+
+            return Vector3.one;
         }
 
         private static void SliceAtlas(TextureImporter importer, string atlasPath, string themePrefix)

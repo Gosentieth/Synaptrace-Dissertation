@@ -271,6 +271,52 @@ namespace Synaptrace.EditorTools.Tests
             }
         }
 
+        [Test]
+        public void PixelIdleHoldsOneGroundedFrameWithoutTimeBasedSnapping()
+        {
+            MethodInfo resolveIdleFrame = GetLoadedType("Synaptrace.Player.PlayerVisualAnimator")
+                .GetMethod("ResolveIdlePixelFrame", BindingFlags.Public | BindingFlags.Static);
+            float[] sampleTimes = { 0f, 0.49f, 0.5f, 1f, 8.25f, 60f };
+
+            Assert.That(resolveIdleFrame, Is.Not.Null);
+
+            foreach (float sampleTime in sampleTimes)
+            {
+                int frame = (int)resolveIdleFrame.Invoke(null, new object[] { sampleTime });
+                Assert.That(frame, Is.EqualTo(0), "Idle changed Sprite frame at t=" + sampleTime + ".");
+            }
+        }
+
+        [Test]
+        public void GeneratedStructuralTilesOverlapTheirCellEdges()
+        {
+            Type builderType = GetEditorToolType("Synaptrace.EditorTools.SynaptraceTileAssetBuilder");
+            MethodInfo resolveScale = builderType.GetMethod(
+                "ResolveTileOverlapScale",
+                BindingFlags.Public | BindingFlags.Static);
+
+            Assert.That(resolveScale, Is.Not.Null);
+
+            for (int tileIndex = 0; tileIndex <= 9; tileIndex++)
+            {
+                Vector3 scale = (Vector3)resolveScale.Invoke(null, new object[] { tileIndex });
+                Assert.That(scale.x, Is.GreaterThan(1f), "Tile " + tileIndex + " still leaves a horizontal cell gap.");
+                Assert.That(scale.y, Is.GreaterThan(1f), "Tile " + tileIndex + " still leaves a vertical cell gap.");
+            }
+
+            foreach (int tileIndex in new[] { 20, 21 })
+            {
+                Vector3 scale = (Vector3)resolveScale.Invoke(null, new object[] { tileIndex });
+                Assert.That(scale.x, Is.GreaterThanOrEqualTo(1.28f), "Background tile " + tileIndex + " still separates horizontally.");
+                Assert.That(scale.y, Is.GreaterThanOrEqualTo(1.34f), "Background tile " + tileIndex + " still separates vertically.");
+            }
+
+            Assert.That(
+                (Vector3)resolveScale.Invoke(null, new object[] { 18 }),
+                Is.EqualTo(Vector3.one),
+                "Isolated calibration markers should not be enlarged.");
+        }
+
         private static void BuildSceneContents()
         {
             GetEditorToolType("Synaptrace.EditorTools.RuinedTransitHubSceneGenerator")

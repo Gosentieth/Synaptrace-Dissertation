@@ -254,6 +254,14 @@ namespace Synaptrace.Player
             return state == VisualState.Idle;
         }
 
+        public static int ResolveIdlePixelFrame(float animationTime)
+        {
+            // The generated action sheet contains full gameplay poses rather than a
+            // registered idle cycle. Holding frame zero prevents the silhouette,
+            // feet, and weapon grip from snapping while the player is stationary.
+            return 0;
+        }
+
         private void CacheVisuals()
         {
             if (visualsCached)
@@ -740,7 +748,7 @@ namespace Synaptrace.Player
                     requestedSprite = GetActionSprite(requestedFrame);
                     break;
                 case VisualState.Idle:
-                    requestedFrame = Mathf.FloorToInt(Time.time * 2f) % 2;
+                    requestedFrame = ResolveIdlePixelFrame(Time.time);
                     requestedSprite = GetActionSprite(requestedFrame);
                     break;
             }
