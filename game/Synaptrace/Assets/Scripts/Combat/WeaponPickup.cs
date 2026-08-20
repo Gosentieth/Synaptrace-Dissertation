@@ -7,7 +7,6 @@ namespace Synaptrace.Combat
     [RequireComponent(typeof(Collider2D))]
     public sealed class WeaponPickup : MonoBehaviour
     {
-        [SerializeField] private WeaponType weaponType;
         [SerializeField, Min(1f)] private float respawnSeconds = 12f;
 
         private Collider2D triggerCollider;
@@ -15,7 +14,7 @@ namespace Synaptrace.Combat
         private float respawnAt;
         private Vector3 visualStartPosition;
 
-        public WeaponType WeaponType => weaponType;
+        public string WeaponName => WeaponCatalog.Core.DisplayName;
         public bool IsAvailable { get; private set; } = true;
 
         private void Awake()
@@ -44,9 +43,8 @@ namespace Synaptrace.Combat
             }
         }
 
-        public void Configure(WeaponType type, float pickupRespawnSeconds = 12f)
+        public void Configure(float pickupRespawnSeconds = 12f)
         {
-            weaponType = type;
             respawnSeconds = Mathf.Max(1f, pickupRespawnSeconds);
 
             if (visualRoot != null)
@@ -56,14 +54,14 @@ namespace Synaptrace.Combat
 
                 if (renderer != null)
                 {
-                    renderer.sprite = PixelArtLibrary.GetWeapon(weaponType);
+                    renderer.sprite = PixelArtLibrary.GetCoreWeapon();
                 }
 
                 SpriteRenderer glow = visualRoot.GetComponent<SpriteRenderer>();
 
                 if (glow != null)
                 {
-                    Color signal = WeaponCatalog.GetSignalColor(weaponType);
+                    Color signal = WeaponCatalog.SignalColor;
                     glow.color = new Color(signal.r, signal.g, signal.b, 0.32f);
                 }
             }
@@ -71,7 +69,7 @@ namespace Synaptrace.Combat
 
         public bool TryCollect(PlayerWeaponController weapons)
         {
-            if (!IsAvailable || weapons == null || !weapons.TryPickup(weaponType, out string message))
+            if (!IsAvailable || weapons == null || !weapons.TryPickup(out string message))
             {
                 return false;
             }
@@ -85,7 +83,7 @@ namespace Synaptrace.Combat
 
             SetAvailable(false);
             respawnAt = Time.time + respawnSeconds;
-            PixelCombatFx.EmitPickup(transform.position, WeaponCatalog.GetSignalColor(weaponType));
+            PixelCombatFx.EmitPickup(transform.position, WeaponCatalog.SignalColor);
             return true;
         }
 
@@ -101,21 +99,22 @@ namespace Synaptrace.Combat
                 return;
             }
 
-            GameObject root = new GameObject("Pixel Pickup Visual - " + weaponType);
+            GameObject root = new GameObject("Pixel Pickup Visual - Core Weapon");
             root.transform.SetParent(transform, false);
             visualRoot = root.transform;
             visualStartPosition = Vector3.zero;
 
             SpriteRenderer glow = root.AddComponent<SpriteRenderer>();
             glow.sprite = PixelArtLibrary.GetIndustrialTile(69);
-            glow.color = new Color(WeaponCatalog.GetSignalColor(weaponType).r, WeaponCatalog.GetSignalColor(weaponType).g, WeaponCatalog.GetSignalColor(weaponType).b, 0.32f);
+            Color signal = WeaponCatalog.SignalColor;
+            glow.color = new Color(signal.r, signal.g, signal.b, 0.32f);
             glow.sortingOrder = 16;
             glow.transform.localScale = new Vector3(1.25f, 1.25f, 1f);
 
             GameObject weapon = new GameObject("Weapon Sprite");
             weapon.transform.SetParent(root.transform, false);
             SpriteRenderer weaponRenderer = weapon.AddComponent<SpriteRenderer>();
-            weaponRenderer.sprite = PixelArtLibrary.GetWeapon(weaponType);
+            weaponRenderer.sprite = PixelArtLibrary.GetCoreWeapon();
             weaponRenderer.sortingOrder = 17;
             weapon.transform.localScale = new Vector3(0.72f, 0.72f, 1f);
         }
@@ -137,7 +136,7 @@ namespace Synaptrace.Combat
 
             if (available && !wasAvailable)
             {
-                PixelCombatFx.EmitPickup(transform.position, WeaponCatalog.GetSignalColor(weaponType));
+                PixelCombatFx.EmitPickup(transform.position, WeaponCatalog.SignalColor);
             }
         }
     }

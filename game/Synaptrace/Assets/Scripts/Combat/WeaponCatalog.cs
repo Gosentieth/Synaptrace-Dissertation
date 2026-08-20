@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Synaptrace.Combat
@@ -8,93 +7,106 @@ namespace Synaptrace.Combat
     public sealed class WeaponSpec
     {
         public WeaponSpec(
-            WeaponType type,
             string displayName,
             int magazineSize,
             int pickupReserve,
             int maxReserve,
-            float damage,
-            float shotsPerSecond,
             float reloadSeconds,
-            float range,
-            float spreadDegrees,
-            int pellets,
-            bool automatic,
-            int penetration)
+            float quickDamage,
+            float quickRange,
+            float quickSpreadDegrees,
+            int quickPellets,
+            float quickFireInterval,
+            float quickRecoilImpulse,
+            float chargeThresholdSeconds,
+            float fullChargeSeconds,
+            float boltMinDamage,
+            float boltMaxDamage,
+            float boltRange,
+            int boltPenetration,
+            int boltAmmoCost,
+            float boltMinRecoilImpulse,
+            float boltMaxRecoilImpulse)
         {
-            Type = type;
             DisplayName = displayName;
             MagazineSize = magazineSize;
             PickupReserve = pickupReserve;
             MaxReserve = maxReserve;
-            Damage = damage;
-            ShotsPerSecond = shotsPerSecond;
             ReloadSeconds = reloadSeconds;
-            Range = range;
-            SpreadDegrees = spreadDegrees;
-            Pellets = pellets;
-            Automatic = automatic;
-            Penetration = penetration;
+            QuickDamage = quickDamage;
+            QuickRange = quickRange;
+            QuickSpreadDegrees = quickSpreadDegrees;
+            QuickPellets = quickPellets;
+            QuickFireInterval = quickFireInterval;
+            QuickRecoilImpulse = quickRecoilImpulse;
+            ChargeThresholdSeconds = chargeThresholdSeconds;
+            FullChargeSeconds = fullChargeSeconds;
+            BoltMinDamage = boltMinDamage;
+            BoltMaxDamage = boltMaxDamage;
+            BoltRange = boltRange;
+            BoltPenetration = boltPenetration;
+            BoltAmmoCost = boltAmmoCost;
+            BoltMinRecoilImpulse = boltMinRecoilImpulse;
+            BoltMaxRecoilImpulse = boltMaxRecoilImpulse;
         }
 
-        public WeaponType Type { get; }
         public string DisplayName { get; }
         public int MagazineSize { get; }
         public int PickupReserve { get; }
         public int MaxReserve { get; }
-        public float Damage { get; }
-        public float ShotsPerSecond { get; }
         public float ReloadSeconds { get; }
-        public float Range { get; }
-        public float SpreadDegrees { get; }
-        public int Pellets { get; }
-        public bool Automatic { get; }
-        public int Penetration { get; }
-        public float FireInterval => 1f / Mathf.Max(0.01f, ShotsPerSecond);
+        public float QuickDamage { get; }
+        public float QuickRange { get; }
+        public float QuickSpreadDegrees { get; }
+        public int QuickPellets { get; }
+        public float QuickFireInterval { get; }
+        public float QuickRecoilImpulse { get; }
+        public float ChargeThresholdSeconds { get; }
+        public float FullChargeSeconds { get; }
+        public float BoltMinDamage { get; }
+        public float BoltMaxDamage { get; }
+        public float BoltRange { get; }
+        public int BoltPenetration { get; }
+        public int BoltAmmoCost { get; }
+        public float BoltMinRecoilImpulse { get; }
+        public float BoltMaxRecoilImpulse { get; }
+
+        public float ResolveBoltDamage(float charge01)
+        {
+            return Mathf.Lerp(BoltMinDamage, BoltMaxDamage, Mathf.Clamp01(charge01));
+        }
+
+        public float ResolveBoltRecoil(float charge01)
+        {
+            return Mathf.Lerp(BoltMinRecoilImpulse, BoltMaxRecoilImpulse, Mathf.Clamp01(charge01));
+        }
     }
 
     public static class WeaponCatalog
     {
-        private static readonly Dictionary<WeaponType, WeaponSpec> Specs = new Dictionary<WeaponType, WeaponSpec>
-        {
-            {
-                WeaponType.Smg,
-                new WeaponSpec(WeaponType.Smg, "SMG", 32, 96, 192, 11f, 12f, 1.15f, 21f, 3.2f, 1, true, 1)
-            },
-            {
-                WeaponType.Lmg,
-                new WeaponSpec(WeaponType.Lmg, "LMG", 64, 128, 256, 16f, 8.5f, 2.2f, 24f, 4.4f, 1, true, 1)
-            },
-            {
-                WeaponType.HeavySniper,
-                new WeaponSpec(WeaponType.HeavySniper, "HEAVY", 4, 12, 24, 115f, 0.9f, 2.35f, 48f, 0.15f, 1, false, 3)
-            },
-            {
-                WeaponType.Shotgun,
-                new WeaponSpec(WeaponType.Shotgun, "SHOTGUN", 8, 24, 48, 15f, 1.35f, 1.65f, 13f, 11f, 8, false, 1)
-            }
-        };
+        public static readonly WeaponSpec Core = new WeaponSpec(
+            "CORE WEAPON",
+            12,
+            36,
+            72,
+            1.55f,
+            10f,
+            12f,
+            11f,
+            7,
+            0.3f,
+            2.35f,
+            0.42f,
+            1.2f,
+            80f,
+            155f,
+            42f,
+            4,
+            3,
+            5.8f,
+            8.6f);
 
-        public static WeaponSpec Get(WeaponType type)
-        {
-            return Specs[type];
-        }
-
-        public static Color GetSignalColor(WeaponType type)
-        {
-            switch (type)
-            {
-                case WeaponType.Smg:
-                    return new Color(0.15f, 0.95f, 1f, 1f);
-                case WeaponType.Lmg:
-                    return new Color(1f, 0.58f, 0.08f, 1f);
-                case WeaponType.HeavySniper:
-                    return new Color(0.86f, 0.25f, 1f, 1f);
-                case WeaponType.Shotgun:
-                    return new Color(1f, 0.24f, 0.32f, 1f);
-                default:
-                    return Color.white;
-            }
-        }
+        public static Color SignalColor => new Color(0.12f, 0.96f, 1f, 1f);
+        public static Color BoltColor => new Color(1f, 0.14f, 0.62f, 1f);
     }
 }

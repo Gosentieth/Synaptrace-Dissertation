@@ -121,7 +121,7 @@ namespace Synaptrace.EditorTools.Tests
             Assert.That(visualAnimator.GetType().GetProperty("PixelRunFrameCount").GetValue(visualAnimator), Is.EqualTo(8));
             Assert.That(visualAnimator.GetType().GetProperty("PixelActionFrameCount").GetValue(visualAnimator), Is.EqualTo(8));
             Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Presentation.PlayerPhaseTrailFx"), FindObjectsSortMode.None), Has.Length.EqualTo(1));
-            Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.WeaponPickup"), FindObjectsSortMode.None), Has.Length.EqualTo(4));
+            Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.WeaponPickup"), FindObjectsSortMode.None), Has.Length.EqualTo(1));
             Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.PlayerWeaponController"), FindObjectsSortMode.None), Has.Length.EqualTo(1));
             Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.EnemyHealth"), FindObjectsSortMode.None), Has.Length.EqualTo(3));
             Assert.That(UnityEngine.Object.FindObjectsByType(GetLoadedType("Synaptrace.Combat.EnemyHealthBar"), FindObjectsSortMode.None), Has.Length.EqualTo(3));
@@ -285,6 +285,19 @@ namespace Synaptrace.EditorTools.Tests
                 int frame = (int)resolveIdleFrame.Invoke(null, new object[] { sampleTime });
                 Assert.That(frame, Is.EqualTo(0), "Idle changed Sprite frame at t=" + sampleTime + ".");
             }
+        }
+
+        [Test]
+        public void CoreWeaponSeparatesTapFireFromChargedRelease()
+        {
+            MethodInfo isChargedRelease = GetLoadedType("Synaptrace.Combat.PlayerWeaponController")
+                .GetMethod("IsChargedRelease", BindingFlags.Public | BindingFlags.Static);
+
+            Assert.That(isChargedRelease, Is.Not.Null);
+            Assert.That((bool)isChargedRelease.Invoke(null, new object[] { 0.1f }), Is.False);
+            Assert.That((bool)isChargedRelease.Invoke(null, new object[] { 0.41f }), Is.False);
+            Assert.That((bool)isChargedRelease.Invoke(null, new object[] { 0.42f }), Is.True);
+            Assert.That((bool)isChargedRelease.Invoke(null, new object[] { 1.2f }), Is.True);
         }
 
         [Test]

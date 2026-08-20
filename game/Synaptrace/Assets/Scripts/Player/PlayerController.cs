@@ -41,6 +41,7 @@ namespace Synaptrace.Player
         private float baseJumpImpulse;
         private float moveInput;
         private float wallJumpControlTimer;
+        private float weaponRecoilControlTimer;
         private float phaseTimeRemaining;
         private float phaseCooldownRemaining;
         private int wallDirection;
@@ -57,6 +58,7 @@ namespace Synaptrace.Player
         public bool ControlsEnabled => controlsEnabled;
         public float FacingDirection { get; private set; } = 1f;
         public Vector2 CurrentVelocity => body != null ? body.linearVelocity : Vector2.zero;
+        public float LastWeaponRecoilImpulse { get; private set; }
 
         private void Awake()
         {
@@ -132,8 +134,26 @@ namespace Synaptrace.Player
             {
                 phaseTimeRemaining = 0f;
                 phaseRequested = false;
+                weaponRecoilControlTimer = 0f;
                 body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
             }
+        }
+
+        public void ApplyWeaponRecoil(Vector2 aimDirection, float impulse, float controlLockSeconds)
+        {
+            if (body == null || impulse <= 0f)
+            {
+                return;
+            }
+
+            Vector2 direction = aimDirection.sqrMagnitude > 0.001f
+                ? aimDirection.normalized
+                : new Vector2(FacingDirection, 0f);
+            phaseTimeRemaining = 0f;
+            phaseRequested = false;
+            weaponRecoilControlTimer = Mathf.Max(weaponRecoilControlTimer, controlLockSeconds);
+            LastWeaponRecoilImpulse = impulse;
+            body.linearVelocity += -direction * impulse;
         }
 
         public void FaceAimDirection(float horizontalDirection)
@@ -156,6 +176,7 @@ namespace Synaptrace.Player
             jumpRequested = false;
             phaseRequested = false;
             wallJumpControlTimer = 0f;
+            weaponRecoilControlTimer = 0f;
             phaseTimeRemaining = 0f;
             phaseCooldownRemaining = 0f;
             wallDirection = 0;
@@ -165,6 +186,7 @@ namespace Synaptrace.Player
             wallSurface = null;
             isTouchingWall = false;
             IsWallSliding = false;
+            LastWeaponRecoilImpulse = 0f;
             SetControlsEnabled(true);
         }
 
@@ -241,7 +263,7 @@ namespace Synaptrace.Player
 
         private void ApplyMovement()
         {
-            if (wallJumpControlTimer > 0f)
+            if (wallJumpControlTimer > 0f || weaponRecoilControlTimer > 0f)
             {
                 return;
             }
@@ -364,6 +386,11 @@ namespace Synaptrace.Player
             if (wallJumpControlTimer > 0f)
             {
                 wallJumpControlTimer = Mathf.Max(0f, wallJumpControlTimer - Time.fixedDeltaTime);
+            }
+
+            if (weaponRecoilControlTimer > 0f)
+            {
+                weaponRecoilControlTimer = Mathf.Max(0f, weaponRecoilControlTimer - Time.fixedDeltaTime);
             }
 
             if (phaseTimeRemaining > 0f)

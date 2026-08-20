@@ -9,7 +9,7 @@ namespace Synaptrace.Presentation
     {
         private const string PlayerRunSheetPath = "Synaptrace/Pixel/synaptrace-signal-android-run-sheet";
         private const string PlayerActionSheetPath = "Synaptrace/Pixel/synaptrace-signal-android-action-sheet";
-        private const string WeaponSheetPath = "Synaptrace/Pixel/synaptrace-pixel-weapons-sheet";
+        private const string CoreWeaponPath = "Synaptrace/Pixel/synaptrace-core-weapon";
         private const string EnemySheetPath = "Synaptrace/Pixel/synaptrace-pixel-enemies-sheet";
         private const string SkitterAnimationPath = "Synaptrace/Pixel/synaptrace-enemy-skitter-animation-sheet";
         private const string SignalOrbAnimationPath = "Synaptrace/Pixel/synaptrace-enemy-signal-orb-animation-sheet";
@@ -21,7 +21,7 @@ namespace Synaptrace.Presentation
 
         private static Sprite[] playerRunSprites;
         private static Sprite[] playerActionSprites;
-        private static Sprite[] weaponSprites;
+        private static Sprite coreWeaponSprite;
         private static Sprite[] enemySprites;
         private static Sprite[] skitterAnimationSprites;
         private static Sprite[] signalOrbAnimationSprites;
@@ -74,23 +74,33 @@ namespace Synaptrace.Presentation
                 : null;
         }
 
-        public static Sprite GetWeapon(WeaponType type)
+        public static Sprite GetCoreWeapon()
         {
-            if (weaponSprites == null || weaponSprites.Length != 4 || weaponSprites[0] == null)
+            if (coreWeaponSprite == null)
             {
-                weaponSprites = SliceQuadrants(Resources.Load<Texture2D>(WeaponSheetPath), "Pixel Weapon", 620f);
+                Texture2D texture = Resources.Load<Texture2D>(CoreWeaponPath);
+
+                if (texture == null)
+                {
+                    return null;
+                }
+
+                texture.filterMode = FilterMode.Point;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                Rect artRect = texture.width == 1747 && texture.height == 900
+                    ? new Rect(50f, 197f, 1648f, 549f)
+                    : new Rect(0f, 0f, texture.width, texture.height);
+                coreWeaponSprite = Sprite.Create(
+                    texture,
+                    artRect,
+                    new Vector2(0.5f, 0.5f),
+                    1500f,
+                    0,
+                    SpriteMeshType.FullRect);
+                coreWeaponSprite.name = "Synaptrace Core Weapon";
             }
 
-            int index = type switch
-            {
-                WeaponType.Smg => 0,
-                WeaponType.Lmg => 1,
-                WeaponType.HeavySniper => 2,
-                WeaponType.Shotgun => 3,
-                _ => 0
-            };
-
-            return weaponSprites != null && weaponSprites.Length == 4 ? weaponSprites[index] : null;
+            return coreWeaponSprite;
         }
 
         public static Sprite GetEnemy(EnemyArchetype archetype)

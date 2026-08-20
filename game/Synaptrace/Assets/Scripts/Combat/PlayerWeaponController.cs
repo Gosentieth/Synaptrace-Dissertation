@@ -12,49 +12,58 @@ namespace Synaptrace.Combat
     {
         private sealed class WeaponInstance
         {
-            public WeaponInstance(WeaponType type, int magazine, int reserve)
+            public WeaponInstance(int magazine, int reserve)
             {
-                Type = type;
                 Magazine = magazine;
                 Reserve = reserve;
             }
 
-            public WeaponType Type;
             public int Magazine;
             public int Reserve;
         }
 
-        private readonly WeaponInstance[] slots = new WeaponInstance[2];
+        private const float CoreWeaponVisualScale = 0.64f;
+        private const float CoreWeaponMuzzleDistance = 0.58f;
+        private const float BoltCooldownSeconds = 0.5f;
+
         private PlayerController player;
+        private WeaponInstance weapon;
         private SpriteRenderer heldWeaponRenderer;
         private Transform weaponMount;
-        private int activeSlot;
         private float nextFireTime;
         private float reloadCompleteTime;
         private float recoilTimeRemaining;
         private float recoilDuration;
+        private float visualRecoilDistance;
+        private float chargeStartedAt;
         private bool reloading;
+        private bool charging;
         private Vector2 lastAimDirection = Vector2.right;
 
-        public int ActiveSlot => activeSlot;
+        public int ActiveSlot => 0;
+        public bool IsArmed => weapon != null;
         public bool IsReloading => reloading;
-        public int OccupiedSlotCount => (slots[0] != null ? 1 : 0) + (slots[1] != null ? 1 : 0);
-        public WeaponType ActiveWeaponType => ActiveWeapon != null ? ActiveWeapon.Type : WeaponType.Smg;
-        public string ActiveWeaponName => ActiveWeapon != null ? WeaponCatalog.Get(ActiveWeapon.Type).DisplayName : "UNARMED";
-        public int MagazineAmmo => ActiveWeapon != null ? ActiveWeapon.Magazine : 0;
-        public int ReserveAmmo => ActiveWeapon != null ? ActiveWeapon.Reserve : 0;
+        public bool IsCharging => charging;
+        public int OccupiedSlotCount => weapon != null ? 1 : 0;
+        public string ActiveWeaponName => weapon != null ? WeaponCatalog.Core.DisplayName : "UNARMED";
+        public int MagazineAmmo => weapon != null ? weapon.Magazine : 0;
+        public int ReserveAmmo => weapon != null ? weapon.Reserve : 0;
         public string ReloadStatus => reloading ? "RELOADING" : string.Empty;
+        public float Charge01 => charging
+            ? Mathf.Clamp01((Time.time - chargeStartedAt) / WeaponCatalog.Core.FullChargeSeconds)
+            : 0f;
+        public bool LastShotWasCharged { get; private set; }
+        public float LastAppliedRecoil { get; private set; }
         public Transform WeaponMount => weaponMount;
         public bool HeldWeaponIsAnchored => heldWeaponRenderer != null
             && weaponMount != null
             && heldWeaponRenderer.transform.parent == weaponMount;
-        private WeaponInstance ActiveWeapon => slots[Mathf.Clamp(activeSlot, 0, slots.Length - 1)];
 
         private void Awake()
         {
             player = GetComponent<PlayerController>();
             CreateHeldWeaponVisual();
-            GiveStartingSmg();
+            UpdateHeldWeaponVisual();
         }
 
         private void Update()
@@ -71,95 +80,61 @@ namespace Synaptrace.Combat
 
             if (!CanAcceptCombatInput())
             {
+                CancelCharge();
                 return;
             }
-
-            ReadSwitchInput();
 
             if (Input.GetKeyDown(KeyCode.R))
             {
                 BeginReload();
             }
 
-            WeaponInstance weapon = ActiveWeapon;
-
             if (weapon == null)
             {
+                CancelCharge();
                 return;
             }
 
-            WeaponSpec spec = WeaponCatalog.Get(weapon.Type);
-            bool wantsFire = spec.Automatic
-                ? Input.GetMouseButton(0) || Input.GetKey(KeyCode.LeftControl)
-                : Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.LeftControl);
-
-            if (wantsFire)
+            if (TriggerPressedThisFrame())
             {
-                TryFire(lastAimDirection);
+                BeginCharge();
             }
-        }
 
-        public bool HasWeapon(WeaponType type)
-        {
-            return (slots[0] != null && slots[0].Type == type)
-                || (slots[1] != null && slots[1].Type == type);
+            if (charging && TriggerReleasedThisFrame())
+            {
+                ReleaseCharge(lastAimDirection);
+            }
         }
 
         public string GetSlotName(int slotIndex)
         {
-            int requested = Mathf.Clamp(slotIndex, 0, slots.Length - 1);
-            return slots[requested] != null ? WeaponCatalog.Get(slots[requested].Type).DisplayName : "EMPTY";
+            return slotIndex == 0 && weapon != null ? WeaponCatalog.Core.DisplayName : "EMPTY";
         }
 
-        public bool TryPickup(WeaponType type, out string message)
+        public bool TryPickup(out string message)
         {
-            WeaponSpec spec = WeaponCatalog.Get(type);
+            WeaponSpec spec = WeaponCatalog.Core;
 
-            for (int i = 0; i < slots.Length; i++)
+            if (weapon != null)
             {
-                WeaponInstance existing = slots[i];
-
-                if (existing == null || existing.Type != type)
-                {
-                    continue;
-                }
-
-                int previousReserve = existing.Reserve;
-                existing.Reserve = Mathf.Min(spec.MaxReserve, existing.Reserve + spec.PickupReserve);
-                message = existing.Reserve > previousReserve
-                    ? spec.DisplayName + " AMMO +" + (existing.Reserve - previousReserve)
-                    : spec.DisplayName + " AMMO FULL";
-                return existing.Reserve > previousReserve;
+                int previousReserve = weapon.Reserve;
+                weapon.Reserve = Mathf.Min(spec.MaxReserve, weapon.Reserve + spec.PickupReserve);
+                message = weapon.Reserve > previousReserve
+                    ? spec.DisplayName + " CORE CHARGE +" + (weapon.Reserve - previousReserve)
+                    : spec.DisplayName + " CHARGE FULL";
+                return weapon.Reserve > previousReserve;
             }
 
-            int targetSlot = slots[0] == null ? 0 : (slots[1] == null ? 1 : activeSlot);
-            slots[targetSlot] = new WeaponInstance(type, spec.MagazineSize, spec.PickupReserve);
-            activeSlot = targetSlot;
+            weapon = new WeaponInstance(spec.MagazineSize, spec.PickupReserve);
             CancelReload();
             UpdateHeldWeaponVisual();
-            message = spec.DisplayName + " ACQUIRED";
+            message = spec.DisplayName + " ACQUIRED  //  TAP: SCATTER  HOLD: BOLT";
             return true;
         }
 
-        public void SelectSlot(int slotIndex)
+        public bool BeginCharge()
         {
-            int requested = Mathf.Clamp(slotIndex, 0, slots.Length - 1);
-
-            if (slots[requested] == null || requested == activeSlot)
-            {
-                return;
-            }
-
-            activeSlot = requested;
-            CancelReload();
-            UpdateHeldWeaponVisual();
-        }
-
-        public bool TryFire(Vector2 direction)
-        {
-            WeaponInstance weapon = ActiveWeapon;
-
-            if (weapon == null || reloading || Time.time < nextFireTime)
+            if (weapon == null || charging || reloading || Time.time < nextFireTime)
             {
                 return false;
             }
@@ -170,52 +145,116 @@ namespace Synaptrace.Combat
                 return false;
             }
 
-            WeaponSpec spec = WeaponCatalog.Get(weapon.Type);
-            Vector2 normalizedDirection = direction.sqrMagnitude > 0.001f ? direction.normalized : Vector2.right;
-            weapon.Magazine--;
-            nextFireTime = Time.time + spec.FireInterval;
-            recoilDuration = Mathf.Clamp(spec.FireInterval * 0.8f, 0.045f, 0.11f);
-            recoilTimeRemaining = recoilDuration;
+            charging = true;
+            chargeStartedAt = Time.time;
+            return true;
+        }
 
-            for (int pellet = 0; pellet < spec.Pellets; pellet++)
+        public static bool IsChargedRelease(float heldSeconds)
+        {
+            return heldSeconds >= WeaponCatalog.Core.ChargeThresholdSeconds;
+        }
+
+        public bool ReleaseCharge(Vector2 direction)
+        {
+            if (!charging)
             {
-                float spread = spec.Pellets > 1
-                    ? Random.Range(-spec.SpreadDegrees, spec.SpreadDegrees)
-                    : Random.Range(-spec.SpreadDegrees * 0.5f, spec.SpreadDegrees * 0.5f);
+                return false;
+            }
+
+            float heldSeconds = Time.time - chargeStartedAt;
+            charging = false;
+
+            if (IsChargedRelease(heldSeconds))
+            {
+                float boltCharge = Mathf.InverseLerp(
+                    WeaponCatalog.Core.ChargeThresholdSeconds,
+                    WeaponCatalog.Core.FullChargeSeconds,
+                    heldSeconds);
+                return TryFireChargedBolt(direction, boltCharge);
+            }
+
+            return TryFire(direction);
+        }
+
+        public bool TryFire(Vector2 direction)
+        {
+            WeaponSpec spec = WeaponCatalog.Core;
+
+            if (!TryConsumeShot(1, spec.QuickFireInterval))
+            {
+                return false;
+            }
+
+            Vector2 normalizedDirection = NormalizeDirection(direction);
+            LastShotWasCharged = false;
+
+            for (int pellet = 0; pellet < spec.QuickPellets; pellet++)
+            {
+                float spread = Random.Range(-spec.QuickSpreadDegrees, spec.QuickSpreadDegrees);
                 Vector2 shotDirection = Quaternion.Euler(0f, 0f, spread) * normalizedDirection;
-                ResolveHitscan(spec, shotDirection);
+                ResolveHitscan(
+                    spec.QuickDamage,
+                    spec.QuickRange,
+                    1,
+                    shotDirection,
+                    WeaponCatalog.SignalColor,
+                    0.038f,
+                    0.055f);
             }
 
-            CreateMuzzleFlash(normalizedDirection, WeaponCatalog.GetSignalColor(weapon.Type));
-            PixelCombatFx.EmitShell(
-                GetEjectionPosition(normalizedDirection),
-                normalizedDirection,
-                weapon.Type == WeaponType.Lmg ? 2 : 1);
+            ApplyRecoil(normalizedDirection, spec.QuickRecoilImpulse, 0.075f, 0.1f, 0.09f);
+            CreateMuzzleFlash(normalizedDirection, WeaponCatalog.SignalColor, 3, 0.32f);
+            PixelCombatFx.EmitShell(GetEjectionPosition(normalizedDirection), normalizedDirection, 2);
+            QueueReloadIfEmpty();
+            return true;
+        }
 
-            if (weapon.Magazine == 0 && weapon.Reserve > 0)
+        public bool TryFireChargedBolt(Vector2 direction, float charge01 = 1f)
+        {
+            WeaponSpec spec = WeaponCatalog.Core;
+            float resolvedCharge = Mathf.Clamp01(charge01);
+
+            if (!TryConsumeShot(spec.BoltAmmoCost, BoltCooldownSeconds))
             {
-                StartCoroutine(AutoReloadNextFrame());
+                return false;
             }
 
+            Vector2 normalizedDirection = NormalizeDirection(direction);
+            float recoilImpulse = spec.ResolveBoltRecoil(resolvedCharge);
+            LastShotWasCharged = true;
+
+            ResolveHitscan(
+                spec.ResolveBoltDamage(resolvedCharge),
+                spec.BoltRange,
+                spec.BoltPenetration,
+                normalizedDirection,
+                WeaponCatalog.BoltColor,
+                Mathf.Lerp(0.12f, 0.18f, resolvedCharge),
+                0.14f);
+
+            ApplyRecoil(normalizedDirection, recoilImpulse, 0.18f, 0.17f, 0.2f);
+            CreateMuzzleFlash(normalizedDirection, WeaponCatalog.BoltColor, 6, 0.48f);
+            PixelCombatFx.EmitShell(GetEjectionPosition(normalizedDirection), normalizedDirection, 4);
+            QueueReloadIfEmpty();
             return true;
         }
 
         public bool BeginReload()
         {
-            WeaponInstance weapon = ActiveWeapon;
-
             if (weapon == null || reloading || weapon.Reserve <= 0)
             {
                 return false;
             }
 
-            WeaponSpec spec = WeaponCatalog.Get(weapon.Type);
+            WeaponSpec spec = WeaponCatalog.Core;
 
             if (weapon.Magazine >= spec.MagazineSize)
             {
                 return false;
             }
 
+            CancelCharge();
             reloading = true;
             reloadCompleteTime = Time.time + spec.ReloadSeconds;
             return true;
@@ -226,28 +265,36 @@ namespace Synaptrace.Combat
             CompleteReload();
         }
 
-        private void GiveStartingSmg()
+        private bool TryConsumeShot(int ammoCost, float cooldownSeconds)
         {
-            WeaponSpec spec = WeaponCatalog.Get(WeaponType.Smg);
-            slots[0] = new WeaponInstance(WeaponType.Smg, spec.MagazineSize, spec.PickupReserve);
-            activeSlot = 0;
-            UpdateHeldWeaponVisual();
+            if (weapon == null || reloading || Time.time < nextFireTime)
+            {
+                return false;
+            }
+
+            if (weapon.Magazine < ammoCost)
+            {
+                BeginReload();
+                return false;
+            }
+
+            weapon.Magazine -= ammoCost;
+            nextFireTime = Time.time + cooldownSeconds;
+            return true;
         }
 
-        private void ReadSwitchInput()
+        private void ApplyRecoil(
+            Vector2 direction,
+            float impulse,
+            float weaponKickDistance,
+            float weaponKickDuration,
+            float movementLockSeconds)
         {
-            if (Input.GetKeyDown(KeyCode.Alpha1))
-            {
-                SelectSlot(0);
-            }
-            else if (Input.GetKeyDown(KeyCode.Alpha2))
-            {
-                SelectSlot(1);
-            }
-            else if (Input.GetKeyDown(KeyCode.Q) || Mathf.Abs(Input.mouseScrollDelta.y) > 0.1f)
-            {
-                SelectSlot(activeSlot == 0 ? 1 : 0);
-            }
+            LastAppliedRecoil = impulse;
+            visualRecoilDistance = weaponKickDistance;
+            recoilDuration = weaponKickDuration;
+            recoilTimeRemaining = weaponKickDuration;
+            player?.ApplyWeaponRecoil(direction, impulse, movementLockSeconds);
         }
 
         private bool CanAcceptCombatInput()
@@ -284,7 +331,7 @@ namespace Synaptrace.Combat
 
         private void CreateHeldWeaponVisual()
         {
-            GameObject visual = new GameObject("Held Pixel Weapon");
+            GameObject visual = new GameObject("Held Core Weapon");
             visual.transform.SetParent(transform, false);
             heldWeaponRenderer = visual.AddComponent<SpriteRenderer>();
             heldWeaponRenderer.sortingOrder = PlayerVisualFactory.PlayerSortingOrder - 1;
@@ -299,8 +346,6 @@ namespace Synaptrace.Combat
             }
 
             TryBindWeaponMount();
-
-            WeaponInstance weapon = ActiveWeapon;
             heldWeaponRenderer.enabled = weapon != null;
 
             if (weapon == null)
@@ -308,26 +353,38 @@ namespace Synaptrace.Combat
                 return;
             }
 
-            heldWeaponRenderer.sprite = PixelArtLibrary.GetWeapon(weapon.Type);
-            Vector2 direction = lastAimDirection.sqrMagnitude > 0.001f ? lastAimDirection : Vector2.right;
+            heldWeaponRenderer.sprite = PixelArtLibrary.GetCoreWeapon();
+            heldWeaponRenderer.color = Color.Lerp(Color.white, WeaponCatalog.BoltColor, Charge01 * 0.42f);
+            Vector2 direction = NormalizeDirection(lastAimDirection);
             float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-            float recoil = recoilDuration > 0f ? Mathf.Clamp01(recoilTimeRemaining / recoilDuration) * 0.055f : 0f;
+            float recoil = recoilDuration > 0f
+                ? Mathf.Clamp01(recoilTimeRemaining / recoilDuration) * visualRecoilDistance
+                : 0f;
             Vector3 mountPosition = weaponMount != null
                 ? weaponMount.position
                 : transform.position + new Vector3(0f, 0.06f, 0f);
             heldWeaponRenderer.transform.position = mountPosition - (Vector3)(direction * recoil);
             heldWeaponRenderer.transform.rotation = Quaternion.Euler(0f, 0f, angle);
-            float scale = GetWeaponVisualScale(weapon.Type);
-            heldWeaponRenderer.transform.localScale = new Vector3(scale, direction.x < 0f ? -scale : scale, 1f);
+            heldWeaponRenderer.transform.localScale = new Vector3(
+                CoreWeaponVisualScale,
+                direction.x < 0f ? -CoreWeaponVisualScale : CoreWeaponVisualScale,
+                1f);
         }
 
-        private void ResolveHitscan(WeaponSpec spec, Vector2 direction)
+        private void ResolveHitscan(
+            float damage,
+            float range,
+            int penetration,
+            Vector2 direction,
+            Color color,
+            float tracerWidth,
+            float tracerLifetime)
         {
             Vector2 origin = GetMuzzlePosition(direction);
-            RaycastHit2D[] hits = Physics2D.RaycastAll(origin, direction, spec.Range, Physics2D.AllLayers);
+            RaycastHit2D[] hits = Physics2D.RaycastAll(origin, direction, range, Physics2D.AllLayers);
             HashSet<EnemyHealth> damaged = new HashSet<EnemyHealth>();
-            int penetrationsRemaining = Mathf.Max(1, spec.Penetration);
-            Vector2 tracerEnd = origin + direction * spec.Range;
+            int penetrationsRemaining = Mathf.Max(1, penetration);
+            Vector2 tracerEnd = origin + direction * range;
             bool impacted = false;
 
             for (int i = 0; i < hits.Length; i++)
@@ -343,7 +400,7 @@ namespace Synaptrace.Combat
 
                 if (health != null && damaged.Add(health))
                 {
-                    health.TakeDamage(spec.Damage, hit.point, direction);
+                    health.TakeDamage(damage, hit.point, direction);
                     tracerEnd = hit.point;
                     impacted = true;
                     penetrationsRemaining--;
@@ -364,45 +421,46 @@ namespace Synaptrace.Combat
                 }
             }
 
-            CreateTracer(origin, tracerEnd, WeaponCatalog.GetSignalColor(spec.Type));
+            CreateTracer(origin, tracerEnd, color, tracerWidth, tracerLifetime);
 
             if (impacted)
             {
-                PixelCombatFx.EmitImpact(tracerEnd, WeaponCatalog.GetSignalColor(spec.Type), -direction);
+                PixelCombatFx.EmitImpact(tracerEnd, color, -direction);
             }
         }
 
-        private void CreateTracer(Vector2 start, Vector2 end, Color color)
+        private void CreateTracer(
+            Vector2 start,
+            Vector2 end,
+            Color color,
+            float width,
+            float lifetime)
         {
-            GameObject tracer = new GameObject("Pixel Tracer");
+            GameObject tracer = new GameObject(width >= 0.1f ? "Charged Core Bolt" : "Core Scatter Tracer");
             LineRenderer line = tracer.AddComponent<LineRenderer>();
             line.material = new Material(Shader.Find("Sprites/Default"));
             line.positionCount = 2;
             line.SetPosition(0, start);
             line.SetPosition(1, end);
-            line.startWidth = 0.045f;
-            line.endWidth = 0.015f;
+            line.startWidth = width;
+            line.endWidth = width * 0.28f;
             line.startColor = color;
             line.endColor = new Color(color.r, color.g, color.b, 0f);
             line.sortingOrder = 30;
-            Destroy(tracer, 0.055f);
+            Destroy(tracer, lifetime);
         }
 
-        private void CreateMuzzleFlash(Vector2 direction, Color color)
+        private void CreateMuzzleFlash(Vector2 direction, Color color, int particleCount, float scale)
         {
-            GameObject flash = new GameObject("Pixel Muzzle Flash");
+            GameObject flash = new GameObject("Core Weapon Muzzle Flash");
             flash.transform.position = GetMuzzlePosition(direction);
             SpriteRenderer renderer = flash.AddComponent<SpriteRenderer>();
             renderer.sprite = PixelArtLibrary.GetIndustrialTile(69);
             renderer.color = color;
             renderer.sortingOrder = 31;
-            flash.transform.localScale = new Vector3(0.28f, 0.28f, 1f);
-            Destroy(flash, 0.06f);
-            PixelCombatFx.EmitMuzzle(
-                flash.transform.position,
-                direction,
-                color,
-                ActiveWeapon != null && ActiveWeapon.Type == WeaponType.Shotgun ? 3 : 1);
+            flash.transform.localScale = new Vector3(scale, scale, 1f);
+            Destroy(flash, 0.075f);
+            PixelCombatFx.EmitMuzzle(flash.transform.position, direction, color, particleCount);
         }
 
         private void TryBindWeaponMount()
@@ -438,7 +496,7 @@ namespace Synaptrace.Combat
             Vector2 origin = weaponMount != null
                 ? weaponMount.position
                 : (Vector2)transform.position + new Vector2(0f, 0.06f);
-            return origin + direction.normalized * GetWeaponMuzzleDistance(ActiveWeaponType);
+            return origin + direction.normalized * CoreWeaponMuzzleDistance;
         }
 
         private Vector2 GetEjectionPosition(Vector2 direction)
@@ -447,28 +505,12 @@ namespace Synaptrace.Combat
             return origin - direction.normalized * 0.04f + Vector2.up * 0.08f;
         }
 
-        private static float GetWeaponVisualScale(WeaponType type)
+        private void QueueReloadIfEmpty()
         {
-            return type switch
+            if (weapon != null && weapon.Magazine == 0 && weapon.Reserve > 0)
             {
-                WeaponType.Smg => 0.46f,
-                WeaponType.Lmg => 0.49f,
-                WeaponType.HeavySniper => 0.52f,
-                WeaponType.Shotgun => 0.5f,
-                _ => 0.48f
-            };
-        }
-
-        private static float GetWeaponMuzzleDistance(WeaponType type)
-        {
-            return type switch
-            {
-                WeaponType.Smg => 0.34f,
-                WeaponType.Lmg => 0.45f,
-                WeaponType.HeavySniper => 0.56f,
-                WeaponType.Shotgun => 0.48f,
-                _ => 0.4f
-            };
+                StartCoroutine(AutoReloadNextFrame());
+            }
         }
 
         private IEnumerator AutoReloadNextFrame()
@@ -479,7 +521,6 @@ namespace Synaptrace.Combat
 
         private void CompleteReload()
         {
-            WeaponInstance weapon = ActiveWeapon;
             reloading = false;
 
             if (weapon == null)
@@ -487,7 +528,7 @@ namespace Synaptrace.Combat
                 return;
             }
 
-            WeaponSpec spec = WeaponCatalog.Get(weapon.Type);
+            WeaponSpec spec = WeaponCatalog.Core;
             int needed = spec.MagazineSize - weapon.Magazine;
             int loaded = Mathf.Min(needed, weapon.Reserve);
             weapon.Magazine += loaded;
@@ -498,6 +539,27 @@ namespace Synaptrace.Combat
         {
             reloading = false;
             reloadCompleteTime = 0f;
+        }
+
+        private void CancelCharge()
+        {
+            charging = false;
+            chargeStartedAt = 0f;
+        }
+
+        private static Vector2 NormalizeDirection(Vector2 direction)
+        {
+            return direction.sqrMagnitude > 0.001f ? direction.normalized : Vector2.right;
+        }
+
+        private static bool TriggerPressedThisFrame()
+        {
+            return Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.LeftControl);
+        }
+
+        private static bool TriggerReleasedThisFrame()
+        {
+            return Input.GetMouseButtonUp(0) || Input.GetKeyUp(KeyCode.LeftControl);
         }
     }
 }

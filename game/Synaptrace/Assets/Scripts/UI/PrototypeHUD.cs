@@ -108,7 +108,7 @@ namespace Synaptrace.UI
 
             GUI.Label(
                 new Rect(Margin, Screen.height - 34f, Screen.width - Margin * 2f, 22f),
-                "MOVE  A/D    JUMP  SPACE    PHASE  SHIFT    FIRE  MOUSE 1/CTRL    RELOAD  R    SWITCH  Q/1/2    RESTART  F5",
+                "MOVE  A/D    JUMP  SPACE    PHASE  SHIFT    TAP LMB  SCATTER    HOLD LMB  CHARGED BOLT    RELOAD  R    RESTART  F5",
                 smallLabelStyle);
         }
 
@@ -122,15 +122,35 @@ namespace Synaptrace.UI
             }
 
             const float width = 286f;
-            const float height = 100f;
+            const float height = 116f;
             Rect area = new Rect(Screen.width - width - Margin, Screen.height - height - 46f, width, height);
             GUILayout.BeginArea(area, panelStyle);
-            GUILayout.Label("ARSENAL  //  SLOT " + (weapons.ActiveSlot + 1), eyebrowStyle);
-            GUILayout.Label(
-                weapons.ActiveWeaponName + "    " + weapons.MagazineAmmo.ToString("00") + " / " + weapons.ReserveAmmo.ToString("000"),
-                titleStyle);
-            string state = weapons.IsReloading ? "  //  RELOADING" : string.Empty;
-            GUILayout.Label("[1] " + weapons.GetSlotName(0) + "    [2] " + weapons.GetSlotName(1) + state, smallLabelStyle);
+            GUILayout.Label("CORE WEAPON  //  DUAL DISCHARGE", eyebrowStyle);
+
+            if (!weapons.IsArmed)
+            {
+                GUILayout.Label("UNARMED", titleStyle);
+                GUILayout.Label("LOCATE THE CORE WEAPON PICKUP", smallLabelStyle);
+            }
+            else
+            {
+                GUILayout.Label(
+                    weapons.ActiveWeaponName + "    " + weapons.MagazineAmmo.ToString("00") + " / " + weapons.ReserveAmmo.ToString("000"),
+                    titleStyle);
+
+                if (weapons.IsCharging)
+                {
+                    int filled = Mathf.RoundToInt(weapons.Charge01 * 10f);
+                    string bar = new string('=', filled) + new string('-', 10 - filled);
+                    GUILayout.Label("BOLT CHARGE  [" + bar + "]  " + Mathf.RoundToInt(weapons.Charge01 * 100f) + "%", smallLabelStyle);
+                }
+                else
+                {
+                    string state = weapons.IsReloading ? "RELOADING CORE" : "TAP: SCATTER  //  HOLD: BOLT";
+                    GUILayout.Label(state, smallLabelStyle);
+                }
+            }
+
             GUILayout.EndArea();
         }
 
@@ -160,7 +180,7 @@ namespace Synaptrace.UI
             }
 
             GUILayout.Space(16f);
-            GUILayout.Label("A/D MOVE   SPACE JUMP   SHIFT PHASE   MOUSE 1 FIRE   R RELOAD   Q SWITCH", smallLabelStyle);
+            GUILayout.Label("A/D MOVE   SPACE JUMP   SHIFT PHASE   TAP LMB SCATTER   HOLD LMB BOLT   R RELOAD", smallLabelStyle);
             GUILayout.FlexibleSpace();
             GUILayout.EndArea();
         }

@@ -522,14 +522,11 @@ namespace Synaptrace.EditorTools
 
         private static void CreateWeaponPickups(Transform parent)
         {
-            Transform pickupRoot = CreateContainer("THub_WeaponPickups", parent);
-            CreateWeaponPickup(pickupRoot, "THub_Pickup_SMG", new Vector2(3.1f, 0.65f), WeaponType.Smg);
-            CreateWeaponPickup(pickupRoot, "THub_Pickup_Shotgun", new Vector2(12f, 0.65f), WeaponType.Shotgun);
-            CreateWeaponPickup(pickupRoot, "THub_Pickup_HeavySniper", new Vector2(20f, 2.55f), WeaponType.HeavySniper);
-            CreateWeaponPickup(pickupRoot, "WBasin_Pickup_LMG", new Vector2(37.5f, 1.25f), WeaponType.Lmg);
+            Transform pickupRoot = CreateContainer("THub_CoreWeaponPickup", parent);
+            CreateWeaponPickup(pickupRoot, "THub_Pickup_CoreWeapon", new Vector2(3.1f, 0.65f));
         }
 
-        private static void CreateWeaponPickup(Transform parent, string name, Vector2 position, WeaponType type)
+        private static void CreateWeaponPickup(Transform parent, string name, Vector2 position)
         {
             GameObject pickup = new GameObject(name);
             pickup.transform.SetParent(parent, true);
@@ -537,7 +534,7 @@ namespace Synaptrace.EditorTools
             CircleCollider2D collider = pickup.AddComponent<CircleCollider2D>();
             collider.radius = 0.48f;
             collider.isTrigger = true;
-            pickup.AddComponent<WeaponPickup>().Configure(type);
+            pickup.AddComponent<WeaponPickup>().Configure();
         }
 
         private static void CreateDecoration(Transform parent)

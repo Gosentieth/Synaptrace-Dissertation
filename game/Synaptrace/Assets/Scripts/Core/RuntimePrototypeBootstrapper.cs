@@ -247,14 +247,11 @@ namespace Synaptrace.Core
 
         private void CreateWeaponPickups()
         {
-            Transform pickupRoot = CreateContainer("Weapon Pickups - Two Slot Arsenal", levelRoot);
-            CreateWeaponPickup(pickupRoot, "SMG Ammo Pickup", new Vector2(-14.2f, -1.6f), WeaponType.Smg);
-            CreateWeaponPickup(pickupRoot, "Shotgun Pickup", new Vector2(-10.9f, -1.12f), WeaponType.Shotgun);
-            CreateWeaponPickup(pickupRoot, "LMG Pickup", new Vector2(8.7f, -0.28f), WeaponType.Lmg);
-            CreateWeaponPickup(pickupRoot, "Heavy Sniper Pickup", new Vector2(22.2f, 5.7f), WeaponType.HeavySniper);
+            Transform pickupRoot = CreateContainer("Core Weapon Pickup", levelRoot);
+            CreateWeaponPickup(pickupRoot, "Core Weapon Pickup", new Vector2(-14.2f, -1.6f));
         }
 
-        private static void CreateWeaponPickup(Transform parent, string name, Vector2 position, WeaponType type)
+        private static void CreateWeaponPickup(Transform parent, string name, Vector2 position)
         {
             GameObject pickup = new GameObject(name);
             pickup.transform.SetParent(parent, true);
@@ -262,7 +259,7 @@ namespace Synaptrace.Core
             CircleCollider2D collider = pickup.AddComponent<CircleCollider2D>();
             collider.radius = 0.48f;
             collider.isTrigger = true;
-            pickup.AddComponent<WeaponPickup>().Configure(type);
+            pickup.AddComponent<WeaponPickup>().Configure();
         }
 
         private void CreateSpawnPoint(Vector3 position)

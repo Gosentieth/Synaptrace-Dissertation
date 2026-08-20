@@ -12,7 +12,7 @@ namespace Synaptrace.PlayMode.Tests
     public sealed class CombatPlayModeTests
     {
         [UnityTest]
-        public IEnumerator FirstLevelProvidesWorkingTwoSlotArsenalAndDamage()
+        public IEnumerator FirstLevelStartsUnarmedAndCoreWeaponSupportsBothFireModes()
         {
             yield return SceneManager.LoadSceneAsync(0, LoadSceneMode.Single);
             yield return null;
@@ -21,7 +21,6 @@ namespace Synaptrace.PlayMode.Tests
             Type playerType = GetLoadedType("Synaptrace.Player.PlayerController");
             Type weaponControllerType = GetLoadedType("Synaptrace.Combat.PlayerWeaponController");
             Type weaponPickupType = GetLoadedType("Synaptrace.Combat.WeaponPickup");
-            Type weaponType = GetLoadedType("Synaptrace.Combat.WeaponType");
             Type healthType = GetLoadedType("Synaptrace.Combat.EnemyHealth");
             Type archetypeControllerType = GetLoadedType("Synaptrace.Enemies.RushEnemyController");
             Type pixelSnapType = GetLoadedType("Synaptrace.Presentation.PixelSnapCamera");
@@ -35,9 +34,11 @@ namespace Synaptrace.PlayMode.Tests
             Assert.That(player, Is.Not.Null);
             Component arsenal = ((Component)player).GetComponent(weaponControllerType);
             Assert.That(arsenal, Is.Not.Null);
-            Assert.That((string)Invoke(arsenal, "GetSlotName", 0), Is.EqualTo("SMG"));
-            Assert.That((int)GetProperty(arsenal, "OccupiedSlotCount"), Is.EqualTo(1));
-            Assert.That(FindAll(weaponPickupType), Has.Length.EqualTo(4));
+            Assert.That((string)Invoke(arsenal, "GetSlotName", 0), Is.EqualTo("EMPTY"));
+            Assert.That((string)GetProperty(arsenal, "ActiveWeaponName"), Is.EqualTo("UNARMED"));
+            Assert.That((int)GetProperty(arsenal, "OccupiedSlotCount"), Is.EqualTo(0));
+            Assert.That((bool)GetProperty(arsenal, "IsArmed"), Is.False);
+            Assert.That(FindAll(weaponPickupType), Has.Length.EqualTo(1));
             Assert.That(FindAll(archetypeControllerType), Has.Length.EqualTo(4));
             Assert.That(FindAll(pixelSnapType), Has.Length.EqualTo(1));
             Assert.That(FindAll(pixelStylerType), Has.Length.EqualTo(1));
@@ -51,14 +52,12 @@ namespace Synaptrace.PlayMode.Tests
             Assert.That((int)GetProperty(visualAnimator, "PixelActionFrameCount"), Is.EqualTo(8));
             Assert.That((bool)GetProperty(arsenal, "HeldWeaponIsAnchored"), Is.True);
 
-            object shotgun = Enum.Parse(weaponType, "Shotgun");
-            object[] pickupArguments = { shotgun, null };
+            object[] pickupArguments = { null };
             bool pickedUp = (bool)arsenal.GetType().GetMethod("TryPickup").Invoke(arsenal, pickupArguments);
             Assert.That(pickedUp, Is.True);
-            Assert.That((string)GetProperty(arsenal, "ActiveWeaponName"), Is.EqualTo("SHOTGUN"));
-            Assert.That((int)GetProperty(arsenal, "OccupiedSlotCount"), Is.EqualTo(2));
+            Assert.That((string)GetProperty(arsenal, "ActiveWeaponName"), Is.EqualTo("CORE WEAPON"));
+            Assert.That((int)GetProperty(arsenal, "OccupiedSlotCount"), Is.EqualTo(1));
 
-            Invoke(arsenal, "SelectSlot", 0);
             int fullMagazine = (int)GetProperty(arsenal, "MagazineAmmo");
 
             GameObject target = new GameObject("Combat Test Target");
@@ -75,13 +74,35 @@ namespace Synaptrace.PlayMode.Tests
             Assert.That(GameObject.Find("Pixel Muzzle Particles"), Is.Not.Null);
             Assert.That(GameObject.Find("Pixel Enemy Destruction"), Is.Not.Null);
             Assert.That((int)GetProperty(arsenal, "MagazineAmmo"), Is.EqualTo(fullMagazine - 1));
+            float quickRecoil = (float)GetProperty(arsenal, "LastAppliedRecoil");
+            Assert.That((bool)GetProperty(arsenal, "LastShotWasCharged"), Is.False);
+            Assert.That(quickRecoil, Is.GreaterThan(0f));
             Assert.That((bool)Invoke(arsenal, "BeginReload"), Is.True);
             Invoke(arsenal, "CompleteReloadImmediatelyForTests");
             Assert.That((int)GetProperty(arsenal, "MagazineAmmo"), Is.EqualTo(fullMagazine));
+
+            yield return new WaitForSeconds(0.35f);
+
+            GameObject boltTarget = new GameObject("Charged Bolt Test Target");
+            boltTarget.transform.position = ((Component)player).transform.position + Vector3.right * 3f;
+            BoxCollider2D boltCollider = boltTarget.AddComponent<BoxCollider2D>();
+            boltCollider.size = Vector2.one;
+            boltCollider.isTrigger = true;
+            Component boltHealth = boltTarget.AddComponent(healthType);
+            Invoke(boltHealth, "Configure", 70f);
+            Physics2D.SyncTransforms();
+
+            Assert.That((bool)Invoke(arsenal, "TryFireChargedBolt", Vector2.right, 1f), Is.True);
+            Assert.That((bool)GetProperty(boltHealth, "IsDead"), Is.True);
+            Assert.That((bool)GetProperty(arsenal, "LastShotWasCharged"), Is.True);
+            Assert.That((float)GetProperty(arsenal, "LastAppliedRecoil"), Is.GreaterThan(quickRecoil));
+            Assert.That((int)GetProperty(arsenal, "MagazineAmmo"), Is.EqualTo(fullMagazine - 3));
+            Assert.That((float)GetProperty(player, "LastWeaponRecoilImpulse"), Is.GreaterThan(quickRecoil));
+            Assert.That(((Vector2)GetProperty(player, "CurrentVelocity")).x, Is.LessThan(0f));
         }
 
         [UnityTest]
-        public IEnumerator SecondLevelContainsAllWeaponPickupsAndThreeEnemyDesigns()
+        public IEnumerator SecondLevelContainsOneCoreWeaponPickupAndThreeEnemyDesigns()
         {
             yield return SceneManager.LoadSceneAsync(1, LoadSceneMode.Single);
             yield return null;
@@ -91,10 +112,12 @@ namespace Synaptrace.PlayMode.Tests
             Type healthType = GetLoadedType("Synaptrace.Combat.EnemyHealth");
             Type weaponControllerType = GetLoadedType("Synaptrace.Combat.PlayerWeaponController");
 
-            Assert.That(FindAll(weaponPickupType), Has.Length.EqualTo(4));
+            Assert.That(FindAll(weaponPickupType), Has.Length.EqualTo(1));
             Assert.That(FindAll(archetypeControllerType), Has.Length.EqualTo(3));
             Assert.That(FindAll(healthType), Has.Length.EqualTo(3));
             Assert.That(FindAll(weaponControllerType), Has.Length.EqualTo(1));
+            Component secondLevelWeapon = (Component)FindAll(weaponControllerType).Single();
+            Assert.That((bool)GetProperty(secondLevelWeapon, "IsArmed"), Is.False);
             Type healthBarType = GetLoadedType("Synaptrace.Combat.EnemyHealthBar");
             Assert.That(FindAll(healthBarType), Has.Length.EqualTo(3));
             SpriteRenderer playerSprite = GameObject.Find("Protagonist Sprite").GetComponent<SpriteRenderer>();
