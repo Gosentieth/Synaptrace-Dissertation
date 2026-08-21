@@ -21,7 +21,7 @@ namespace Synaptrace.Presentation
         public const string ForegroundTilemapName = "04 Foreground Distortion Tilemap";
         public const float CellSize = 0.5f;
 
-        private const int RequiredTileCount = 24;
+        private const int RequiredTileCount = 25;
         private const string CalibrationResourcePath = "Synaptrace/Tiles/Calibration";
         private const string TransitResourcePath = "Synaptrace/Tiles/Transit";
 
@@ -189,6 +189,20 @@ namespace Synaptrace.Presentation
             {
                 signals.SetTile(new Vector3Int(x, yMax, 0), tiles[accentIndex]);
             }
+
+            if (ShouldPlaceJumpPad(collider.name))
+            {
+                int padX = Mathf.RoundToInt((xMin + xMax) * 0.5f);
+                signals.SetTile(new Vector3Int(padX, yMax, 0), tiles[24]);
+            }
+        }
+
+        public static bool ShouldPlaceJumpPad(string colliderName)
+        {
+            return !string.IsNullOrEmpty(colliderName)
+                && (colliderName.IndexOf("Jump Pad", StringComparison.OrdinalIgnoreCase) >= 0
+                    || colliderName.IndexOf("OptionalLiftBase", StringComparison.OrdinalIgnoreCase) >= 0
+                    || colliderName.IndexOf("WBasin_Geo_EntryDeck", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private static int ResolveSignalSpacing(string colliderName)

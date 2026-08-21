@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 02_platform-right
   m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.Tilemaps.Tile
   m_Sprite: {fileID: -925195073, guid: 3c33f19880863da44a56517059da9a3d, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.34, g: 0.38, b: 0.4, a: 1}
   m_Transform:
     e00: 1.32
     e01: 0

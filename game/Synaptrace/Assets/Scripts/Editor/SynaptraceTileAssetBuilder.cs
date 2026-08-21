@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Synaptrace.Systems;
 using UnityEditor;
 using UnityEditor.Tilemaps;
 using UnityEditor.U2D.Sprites;
@@ -15,6 +16,8 @@ namespace Synaptrace.EditorTools
             "Assets/Resources/Synaptrace/Pixel/synaptrace-world-tiles-calibration.png";
         public const string TransitAtlasPath =
             "Assets/Resources/Synaptrace/Pixel/synaptrace-world-tiles-transit.png";
+        public const string JumpPadTexturePath =
+            "Assets/Resources/Synaptrace/Pixel/synaptrace-jump-pad.png";
         public const string CalibrationTileFolder =
             "Assets/Resources/Synaptrace/Tiles/Calibration";
         public const string TransitTileFolder =
@@ -25,10 +28,17 @@ namespace Synaptrace.EditorTools
             PaletteFolder + "/Synaptrace - Calibration Complex.prefab";
         public const string TransitPalettePath =
             PaletteFolder + "/Synaptrace - Ruined Transit Hub.prefab";
+        public const string JumpPadPrefabFolder =
+            "Assets/Prefabs/World";
+        public const string JumpPadPrefabPath =
+            JumpPadPrefabFolder + "/Synaptrace Jump Pad Trigger.prefab";
         public const int AtlasColumns = 6;
         public const int AtlasRows = 4;
+        public const int PaletteRows = 5;
+        public const int JumpPadTileIndex = 24;
         public const int CellPixels = 256;
         public const float PixelsPerUnit = 512f;
+        public const float JumpPadPixelsPerUnit = 1448f;
 
         private static readonly string[] TileRoleNames =
         {
@@ -63,8 +73,13 @@ namespace Synaptrace.EditorTools
         {
             EnsureFolder(CalibrationTileFolder);
             EnsureFolder(TransitTileFolder);
+            EnsureFolder(JumpPadPrefabFolder);
+            Sprite jumpPadSprite = PrepareJumpPadSprite();
+            GameObject jumpPadPrefab = BuildJumpPadPrefab();
             BuildTheme(CalibrationAtlasPath, CalibrationTileFolder, "calibration");
             BuildTheme(TransitAtlasPath, TransitTileFolder, "transit");
+            BuildJumpPadTile(CalibrationTileFolder, jumpPadSprite, jumpPadPrefab);
+            BuildJumpPadTile(TransitTileFolder, jumpPadSprite, jumpPadPrefab);
             BuildPaintablePalette(
                 CalibrationTileFolder,
                 CalibrationPalettePath,
@@ -76,7 +91,7 @@ namespace Synaptrace.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log(
-                "[Synaptrace] Built 48 world Tile assets and two populated, paintable Tile Palettes.");
+                "[Synaptrace] Built 50 world Tile assets, a functional jump pad, and two populated Tile Palettes.");
         }
 
         public static void BuildAllBatch()
@@ -176,7 +191,7 @@ namespace Synaptrace.EditorTools
                 }
 
                 tile.sprite = sprites[i];
-                tile.color = Color.white;
+                tile.color = ResolveTileTint(i);
                 tile.transform = Matrix4x4.Scale(ResolveTileOverlapScale(i));
                 tile.flags = TileFlags.LockColor | TileFlags.LockTransform;
                 tile.colliderType = Tile.ColliderType.None;
@@ -219,6 +234,79 @@ namespace Synaptrace.EditorTools
             return Vector3.one;
         }
 
+        public static Color ResolveTileTint(int tileIndex)
+        {
+            return tileIndex >= 0 && tileIndex <= 3
+                ? new Color(0.34f, 0.38f, 0.4f, 1f)
+                : Color.white;
+        }
+
+        private static Sprite PrepareJumpPadSprite()
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(JumpPadTexturePath) as TextureImporter;
+
+            if (importer == null)
+            {
+                throw new InvalidOperationException("Missing generated jump-pad sprite: " + JumpPadTexturePath);
+            }
+
+            AssetDatabase.ImportAsset(
+                JumpPadTexturePath,
+                ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+
+            Sprite sprite = AssetDatabase.LoadAllAssetsAtPath(JumpPadTexturePath)
+                .OfType<Sprite>()
+                .FirstOrDefault();
+
+            if (sprite == null)
+            {
+                throw new InvalidOperationException("Could not import jump-pad Sprite: " + JumpPadTexturePath);
+            }
+
+            return sprite;
+        }
+
+        private static GameObject BuildJumpPadPrefab()
+        {
+            GameObject prefabRoot = new GameObject("Synaptrace Jump Pad Trigger");
+
+            try
+            {
+                BoxCollider2D padCollider = prefabRoot.AddComponent<BoxCollider2D>();
+                padCollider.isTrigger = true;
+                padCollider.size = new Vector2(1.3f, 0.18f);
+                padCollider.offset = new Vector2(0f, 0.22f);
+                JumpPad jumpPad = prefabRoot.AddComponent<JumpPad>();
+                jumpPad.Configure(17.5f, 0.82f, 0.18f);
+                return PrefabUtility.SaveAsPrefabAsset(prefabRoot, JumpPadPrefabPath);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(prefabRoot);
+            }
+        }
+
+        private static void BuildJumpPadTile(string tileFolder, Sprite sprite, GameObject jumpPadPrefab)
+        {
+            string tilePath = tileFolder + "/24_jump-pad.asset";
+            Tile tile = AssetDatabase.LoadAssetAtPath<Tile>(tilePath);
+
+            if (tile == null)
+            {
+                tile = ScriptableObject.CreateInstance<Tile>();
+                tile.name = "24_jump-pad";
+                AssetDatabase.CreateAsset(tile, tilePath);
+            }
+
+            tile.sprite = sprite;
+            tile.color = Color.white;
+            tile.transform = Matrix4x4.identity;
+            tile.gameObject = jumpPadPrefab;
+            tile.flags = TileFlags.LockColor | TileFlags.LockTransform;
+            tile.colliderType = Tile.ColliderType.None;
+            EditorUtility.SetDirty(tile);
+        }
+
         private static void BuildPaintablePalette(
             string tileFolder,
             string palettePath,
@@ -228,6 +316,7 @@ namespace Synaptrace.EditorTools
             TileBase[] tiles = TileRoleNames
                 .Select((role, index) => tileFolder + "/" + index.ToString("00") + "_" + role + ".asset")
                 .Select(AssetDatabase.LoadAssetAtPath<TileBase>)
+                .Concat(new[] { AssetDatabase.LoadAssetAtPath<TileBase>(tileFolder + "/24_jump-pad.asset") })
                 .ToArray();
 
             if (tiles.Any(tile => tile == null))
@@ -268,7 +357,7 @@ namespace Synaptrace.EditorTools
                 }
 
                 paletteRoot.name = paletteName;
-                tilemap.gameObject.name = "Paintable Tiles - 6x4 Role Grid";
+                tilemap.gameObject.name = "Paintable Tiles - 6x5 Role Grid";
                 grid.cellLayout = GridLayout.CellLayout.Rectangle;
                 grid.cellSwizzle = GridLayout.CellSwizzle.XYZ;
                 grid.cellSize = new Vector3(0.5f, 0.5f, 1f);
@@ -281,7 +370,7 @@ namespace Synaptrace.EditorTools
                     int column = i % AtlasColumns;
                     int rowFromTop = i / AtlasColumns;
                     tilemap.SetTile(
-                        new Vector3Int(column, AtlasRows - rowFromTop - 1, 0),
+                        new Vector3Int(column, PaletteRows - rowFromTop - 1, 0),
                         tiles[i]);
                 }
 

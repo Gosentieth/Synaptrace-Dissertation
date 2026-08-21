@@ -8,6 +8,7 @@ namespace Synaptrace.EditorTools
     {
         private const string PixelResourceFolder = "Assets/Resources/Synaptrace/Pixel/";
         private const string WorldTileSheetMarker = "synaptrace-world-tiles-";
+        private const string JumpPadMarker = "synaptrace-jump-pad";
 
         private void OnPreprocessTexture()
         {
@@ -18,18 +19,23 @@ namespace Synaptrace.EditorTools
 
             TextureImporter importer = (TextureImporter)assetImporter;
             bool isWorldTileSheet = assetPath.Contains(WorldTileSheetMarker, System.StringComparison.Ordinal);
+            bool isJumpPad = assetPath.Contains(JumpPadMarker, System.StringComparison.Ordinal);
             bool isGeneratedEnemySheet = assetPath.Contains(
                 "synaptrace-enemy-",
                 System.StringComparison.Ordinal)
                 && assetPath.Contains("-animation-sheet", System.StringComparison.Ordinal);
             bool requiresSyntheticAlpha = isWorldTileSheet || isGeneratedEnemySheet;
-            importer.textureType = isWorldTileSheet
+            importer.textureType = isWorldTileSheet || isJumpPad
                 ? TextureImporterType.Sprite
                 : TextureImporterType.Default;
-            importer.spriteImportMode = isWorldTileSheet
+            importer.spriteImportMode = isWorldTileSheet || isJumpPad
                 ? SpriteImportMode.Multiple
                 : SpriteImportMode.Single;
-            importer.spritePixelsPerUnit = isWorldTileSheet ? 512f : 100f;
+            importer.spritePixelsPerUnit = isJumpPad
+                ? SynaptraceTileAssetBuilder.JumpPadPixelsPerUnit
+                : isWorldTileSheet
+                    ? SynaptraceTileAssetBuilder.PixelsPerUnit
+                    : 100f;
             importer.alphaSource = requiresSyntheticAlpha
                 ? TextureImporterAlphaSource.FromGrayScale
                 : TextureImporterAlphaSource.FromInput;
@@ -37,7 +43,7 @@ namespace Synaptrace.EditorTools
             importer.mipmapEnabled = false;
             importer.filterMode = UnityEngine.FilterMode.Point;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.maxTextureSize = 2048;
+            importer.maxTextureSize = isJumpPad ? 4096 : 2048;
             importer.wrapMode = UnityEngine.TextureWrapMode.Clamp;
             importer.isReadable = isWorldTileSheet
                 || assetPath.Contains("-animation-sheet", System.StringComparison.Ordinal);

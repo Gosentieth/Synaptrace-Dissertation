@@ -331,6 +331,75 @@ namespace Synaptrace.EditorTools.Tests
         }
 
         [Test]
+        public void WalkableTilesUseDarkSlateTintWhileOtherRolesStayNeutral()
+        {
+            MethodInfo resolveTint = GetEditorToolType("Synaptrace.EditorTools.SynaptraceTileAssetBuilder")
+                .GetMethod("ResolveTileTint", BindingFlags.Public | BindingFlags.Static);
+
+            Assert.That(resolveTint, Is.Not.Null);
+
+            for (int tileIndex = 0; tileIndex <= 3; tileIndex++)
+            {
+                Color tint = (Color)resolveTint.Invoke(null, new object[] { tileIndex });
+                Assert.That(tint.grayscale, Is.LessThan(0.45f), "Walkable tile is still too bright: " + tileIndex);
+            }
+
+            Assert.That(
+                (Color)resolveTint.Invoke(null, new object[] { 4 }),
+                Is.EqualTo(Color.white),
+                "Wall roles should retain their authored palette.");
+        }
+
+        [Test]
+        public void JumpPadLaunchIsStrongAndPreservesSomeHorizontalMomentum()
+        {
+            MethodInfo resolveVelocity = GetLoadedType("Synaptrace.Systems.JumpPad")
+                .GetMethod("ResolveLaunchVelocity", BindingFlags.Public | BindingFlags.Static);
+
+            Assert.That(resolveVelocity, Is.Not.Null);
+
+            Vector2 result = (Vector2)resolveVelocity.Invoke(
+                null,
+                new object[] { new Vector2(8f, -6f), 17.5f, 0.82f });
+
+            Assert.That(result.x, Is.EqualTo(6.56f).Within(0.001f));
+            Assert.That(result.y, Is.EqualTo(17.5f).Within(0.001f));
+        }
+
+        [Test]
+        public void GeneratedJumpPadTilesCarryTheirTriggerAndHaveDeliberatePlacements()
+        {
+            Type jumpPadType = GetLoadedType("Synaptrace.Systems.JumpPad");
+            string[] tilePaths =
+            {
+                "Assets/Resources/Synaptrace/Tiles/Calibration/24_jump-pad.asset",
+                "Assets/Resources/Synaptrace/Tiles/Transit/24_jump-pad.asset"
+            };
+
+            Assert.That(jumpPadType, Is.Not.Null);
+
+            foreach (string tilePath in tilePaths)
+            {
+                Tile tile = AssetDatabase.LoadAssetAtPath<Tile>(tilePath);
+
+                Assert.That(tile, Is.Not.Null, tilePath);
+                Assert.That(tile.sprite, Is.Not.Null, tilePath);
+                Assert.That(tile.gameObject, Is.Not.Null, tilePath);
+                Assert.That(tile.gameObject.GetComponent(jumpPadType), Is.Not.Null, tilePath);
+                Assert.That(tile.gameObject.GetComponent<BoxCollider2D>().isTrigger, Is.True, tilePath);
+            }
+
+            MethodInfo shouldPlace = GetLoadedType("Synaptrace.Presentation.PixelWorldStyler")
+                .GetMethod("ShouldPlaceJumpPad", BindingFlags.Public | BindingFlags.Static);
+
+            Assert.That(shouldPlace, Is.Not.Null);
+            Assert.That((bool)shouldPlace.Invoke(null, new object[] { "Basic Jump Pad 01" }), Is.True);
+            Assert.That((bool)shouldPlace.Invoke(null, new object[] { "THub_Geo_OptionalLiftBase" }), Is.True);
+            Assert.That((bool)shouldPlace.Invoke(null, new object[] { "WBasin_Geo_EntryDeck" }), Is.True);
+            Assert.That((bool)shouldPlace.Invoke(null, new object[] { "THub_Geo_SpawnCalibrationFloor" }), Is.False);
+        }
+
+        [Test]
         public void GeneratedWorldPalettesArePaintableAndContainEveryRole()
         {
             string[] palettePaths =
@@ -356,10 +425,10 @@ namespace Synaptrace.EditorTools.Tests
                 Assert.That(grid, Is.Not.Null, palettePath);
                 Assert.That(tilemap, Is.Not.Null, palettePath);
                 Assert.That(grid.cellSize, Is.EqualTo(new Vector3(0.5f, 0.5f, 1f)), palettePath);
-                Assert.That(tilemap.cellBounds.size, Is.EqualTo(new Vector3Int(6, 4, 1)), palettePath);
+                Assert.That(tilemap.cellBounds.size, Is.EqualTo(new Vector3Int(6, 5, 1)), palettePath);
                 Assert.That(
                     tilemap.GetTilesBlock(tilemap.cellBounds).Count(tile => tile != null),
-                    Is.EqualTo(24),
+                    Is.EqualTo(25),
                     palettePath);
             }
         }
