@@ -330,6 +330,40 @@ namespace Synaptrace.EditorTools.Tests
                 "Isolated calibration markers should not be enlarged.");
         }
 
+        [Test]
+        public void GeneratedWorldPalettesArePaintableAndContainEveryRole()
+        {
+            string[] palettePaths =
+            {
+                "Assets/Tiles/Synaptrace Palettes/Synaptrace - Calibration Complex.prefab",
+                "Assets/Tiles/Synaptrace Palettes/Synaptrace - Ruined Transit Hub.prefab"
+            };
+
+            foreach (string palettePath in palettePaths)
+            {
+                GameObject palette = AssetDatabase.LoadAssetAtPath<GameObject>(palettePath);
+
+                Assert.That(palette, Is.Not.Null, "Missing drag-and-drop Tile Palette: " + palettePath);
+                Assert.That(
+                    AssetDatabase.LoadAllAssetsAtPath(palettePath)
+                        .Any(asset => asset != null && asset.GetType().Name == "GridPalette"),
+                    Is.True,
+                    "Unity will not discover this prefab as a Tile Palette: " + palettePath);
+
+                Grid grid = palette.GetComponent<Grid>();
+                Tilemap tilemap = palette.GetComponentInChildren<Tilemap>(true);
+
+                Assert.That(grid, Is.Not.Null, palettePath);
+                Assert.That(tilemap, Is.Not.Null, palettePath);
+                Assert.That(grid.cellSize, Is.EqualTo(new Vector3(0.5f, 0.5f, 1f)), palettePath);
+                Assert.That(tilemap.cellBounds.size, Is.EqualTo(new Vector3Int(6, 4, 1)), palettePath);
+                Assert.That(
+                    tilemap.GetTilesBlock(tilemap.cellBounds).Count(tile => tile != null),
+                    Is.EqualTo(24),
+                    palettePath);
+            }
+        }
+
         private static void BuildSceneContents()
         {
             GetEditorToolType("Synaptrace.EditorTools.RuinedTransitHubSceneGenerator")

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Tilemaps;
 using UnityEditor.U2D.Sprites;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -18,6 +19,12 @@ namespace Synaptrace.EditorTools
             "Assets/Resources/Synaptrace/Tiles/Calibration";
         public const string TransitTileFolder =
             "Assets/Resources/Synaptrace/Tiles/Transit";
+        public const string PaletteFolder =
+            "Assets/Tiles/Synaptrace Palettes";
+        public const string CalibrationPalettePath =
+            PaletteFolder + "/Synaptrace - Calibration Complex.prefab";
+        public const string TransitPalettePath =
+            PaletteFolder + "/Synaptrace - Ruined Transit Hub.prefab";
         public const int AtlasColumns = 6;
         public const int AtlasRows = 4;
         public const int CellPixels = 256;
@@ -58,9 +65,18 @@ namespace Synaptrace.EditorTools
             EnsureFolder(TransitTileFolder);
             BuildTheme(CalibrationAtlasPath, CalibrationTileFolder, "calibration");
             BuildTheme(TransitAtlasPath, TransitTileFolder, "transit");
+            BuildPaintablePalette(
+                CalibrationTileFolder,
+                CalibrationPalettePath,
+                "Synaptrace - Calibration Complex");
+            BuildPaintablePalette(
+                TransitTileFolder,
+                TransitPalettePath,
+                "Synaptrace - Ruined Transit Hub");
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[Synaptrace] Built 48 world Tile assets from the two generated atlases.");
+            Debug.Log(
+                "[Synaptrace] Built 48 world Tile assets and two populated, paintable Tile Palettes.");
         }
 
         public static void BuildAllBatch()
@@ -201,6 +217,83 @@ namespace Synaptrace.EditorTools
             }
 
             return Vector3.one;
+        }
+
+        private static void BuildPaintablePalette(
+            string tileFolder,
+            string palettePath,
+            string paletteName)
+        {
+            EnsureFolder(PaletteFolder);
+            TileBase[] tiles = TileRoleNames
+                .Select((role, index) => tileFolder + "/" + index.ToString("00") + "_" + role + ".asset")
+                .Select(AssetDatabase.LoadAssetAtPath<TileBase>)
+                .ToArray();
+
+            if (tiles.Any(tile => tile == null))
+            {
+                throw new InvalidOperationException(
+                    tileFolder + " is missing one or more generated Tile assets required by its palette.");
+            }
+
+            GameObject paletteAsset = AssetDatabase.LoadAssetAtPath<GameObject>(palettePath);
+
+            if (paletteAsset == null)
+            {
+                paletteAsset = GridPaletteUtility.CreateNewPalette(
+                    PaletteFolder,
+                    paletteName,
+                    GridLayout.CellLayout.Rectangle,
+                    GridPalette.CellSizing.Manual,
+                    new Vector3(0.5f, 0.5f, 1f),
+                    GridLayout.CellSwizzle.XYZ);
+            }
+
+            if (paletteAsset == null || AssetDatabase.GetAssetPath(paletteAsset) != palettePath)
+            {
+                throw new InvalidOperationException("Could not create the Tile Palette at " + palettePath + ".");
+            }
+
+            GameObject paletteRoot = PrefabUtility.LoadPrefabContents(palettePath);
+
+            try
+            {
+                Grid grid = paletteRoot.GetComponent<Grid>();
+                Tilemap tilemap = paletteRoot.GetComponentInChildren<Tilemap>(true);
+
+                if (grid == null || tilemap == null)
+                {
+                    throw new InvalidOperationException(
+                        "Tile Palette prefab is missing its Grid or Tilemap: " + palettePath + ".");
+                }
+
+                paletteRoot.name = paletteName;
+                tilemap.gameObject.name = "Paintable Tiles - 6x4 Role Grid";
+                grid.cellLayout = GridLayout.CellLayout.Rectangle;
+                grid.cellSwizzle = GridLayout.CellSwizzle.XYZ;
+                grid.cellSize = new Vector3(0.5f, 0.5f, 1f);
+                grid.cellGap = Vector3.zero;
+                tilemap.ClearAllTiles();
+                tilemap.tileAnchor = new Vector3(0.5f, 0.5f, 0f);
+
+                for (int i = 0; i < tiles.Length; i++)
+                {
+                    int column = i % AtlasColumns;
+                    int rowFromTop = i / AtlasColumns;
+                    tilemap.SetTile(
+                        new Vector3Int(column, AtlasRows - rowFromTop - 1, 0),
+                        tiles[i]);
+                }
+
+                tilemap.CompressBounds();
+                EditorUtility.SetDirty(grid);
+                EditorUtility.SetDirty(tilemap);
+                PrefabUtility.SaveAsPrefabAsset(paletteRoot, palettePath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(paletteRoot);
+            }
         }
 
         private static void SliceAtlas(TextureImporter importer, string atlasPath, string themePrefix)
