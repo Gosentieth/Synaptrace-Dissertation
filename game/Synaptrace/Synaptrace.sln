@@ -1,0 +1,29 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 11.00
+# Visual Studio 2010
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Assembly-CSharp", "Assembly-CSharp.csproj", "{1ec5b715-1fd6-467f-c326-cbc17cbacda1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Synaptrace.PlayMode.Tests", "Synaptrace.PlayMode.Tests.csproj", "{2592cd5a-7355-ab20-806b-0adf6bb2a8bf}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Assembly-CSharp-Editor", "Assembly-CSharp-Editor.csproj", "{b44f6442-7a4b-91e1-352a-cee5c6b84e3e}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Synaptrace.EditorTools.Tests", "Synaptrace.EditorTools.Tests.csproj", "{867244c9-bc42-a0a0-7acd-dcb15f290dd8}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{1ec5b715-1fd6-467f-c326-cbc17cbacda1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1ec5b715-1fd6-467f-c326-cbc17cbacda1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2592cd5a-7355-ab20-806b-0adf6bb2a8bf}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2592cd5a-7355-ab20-806b-0adf6bb2a8bf}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{b44f6442-7a4b-91e1-352a-cee5c6b84e3e}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{b44f6442-7a4b-91e1-352a-cee5c6b84e3e}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{867244c9-bc42-a0a0-7acd-dcb15f290dd8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{867244c9-bc42-a0a0-7acd-dcb15f290dd8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
