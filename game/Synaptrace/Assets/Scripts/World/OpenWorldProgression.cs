@@ -27,7 +27,7 @@ namespace Synaptrace.World
         public float Completion01 => (RelayCount + FragmentCount + (BossDefeated ? 1 : 0) + (JourneyCompleted ? 1 : 0)) / 11f;
         public IReadOnlyList<string> JournalEntries => journal;
         public string Objective => JourneyCompleted ? "The signal is free. The city remembers."
-            : RelayCount < 4 ? "Restore the region relays  " + RelayCount + " / 4  ·  ascend the cyan routes"
+            : RelayCount < 4 ? "Restore the region relays  " + RelayCount + " / 4  ·  follow the lit edges"
             : !BossDefeated ? "Reach Signal Spire and defeat the Signal Warden."
             : "Transmit the restored signal at the Spire terminal.";
 
@@ -121,6 +121,12 @@ namespace Synaptrace.World
         public bool IsRelayActive(string id) => relays.Contains(id);
         public bool IsFragmentCollected(string id) => fragments.Contains(id);
 
+        private void StartTracking(bool resumed)
+        {
+            GetComponent<TelemetryTracker>().BeginJourney(resumed, RelayCount, BossDefeated,
+                GetComponent<DifficultyManager>(), Player.GetComponent<OperatorLoadout>().Spec.Name);
+        }
+
         public void NewJourney()
         {
             discovered.Clear(); checkpoints.Clear(); relays.Clear(); fragments.Clear();
@@ -129,11 +135,12 @@ namespace Synaptrace.World
             CurrentRegionId = "";
             string first = OpenWorldBootstrapper.Regions[0].Id;
             discovered.Add(first);
+            StartTracking(false);
             ActivateCheckpoint(first);
             Player.RespawnAt(OpenWorldBootstrapper.Regions[0].Spawn);
             RefillCore();
             RefreshJournal();
-            Notify("TRACE ONLINE / Climb the cyan platforms to restore the first relay. E interacts. M opens your map.");
+            Notify("TRACE ONLINE / Climb the lit platforms to restore the first relay. E interacts. M opens your map.");
             SaveGame();
         }
 
@@ -153,6 +160,7 @@ namespace Synaptrace.World
             checkpoints.Add(checkpointId);
             journeyStarted = true;
             CurrentRegionId = "";
+            StartTracking(true);
             SetCheckpointPosition(checkpointId);
             Player.RespawnAt(FindFirstObjectByType<PlayerSpawnPoint>().transform.position);
             RefillCore();
@@ -165,8 +173,9 @@ namespace Synaptrace.World
             if (!SetCheckpointPosition(id)) return;
             checkpointId = id;
             checkpoints.Add(id);
+            GetComponent<TelemetryTracker>()?.RecordEvent("camp", id);
             RefillCore();
-            Notify("CHECKPOINT / " + CheckpointName + " · Core replenished");
+            Notify("CAMP / " + CheckpointName + " · Core replenished");
             Synaptrace.Audio.SynaptraceAudio.PlayCheckpoint();
             SaveGame();
         }
@@ -201,6 +210,7 @@ namespace Synaptrace.World
             {
                 case WorldInteractionKind.Relay:
                     if (index >= 4 || !relays.Add(id)) return false;
+                    GetComponent<TelemetryTracker>()?.RecordRelay(id);
                     Notify("RELAY RESTORED / " + RelayCount + " of 4 · " + (RelayCount == 4 ? "The Signal Warden is awake." : "A new voice joins the network."));
                     RefillCore(); break;
                 case WorldInteractionKind.Fragment:
@@ -221,7 +231,7 @@ namespace Synaptrace.World
         }
 
         public void NotifyBossDefeated()
-        { BossDefeated = true; Notify("WARDEN SILENCED / The terminal at the eastern edge is ready. Press E to transmit."); SaveGame(); }
+        { BossDefeated = true; GetComponent<TelemetryTracker>()?.RecordWardenDefeat(); Notify("WARDEN SILENCED / The terminal at the eastern edge is ready. Press E to transmit."); SaveGame(); }
 
         public void OnPlayerRespawn()
         { CurrentRegionId = ""; RefillCore(); warden?.ResetEncounter(); }

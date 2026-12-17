@@ -1,0 +1,6 @@
+{
+  "name": "synaptrace-pixel-world",
+  "private": true,
+  "scripts": { "build": "node export.cjs" },
+  "devDependencies": { "@napi-rs/canvas": "1.2.1" }
+}

@@ -12,6 +12,8 @@ namespace Synaptrace.World
         private string label;
         private OpenWorldProgression owner;
         private SpriteRenderer core;
+        private SpriteRenderer camp;
+        private Sprite[] campFrames;
         private Transform halo;
         private Color accent;
         public string InteractionPrompt => Kind == WorldInteractionKind.Relay && owner.IsRelayActive(RegionId) ? "RELAY ONLINE"
@@ -21,6 +23,15 @@ namespace Synaptrace.World
         public void Configure(OpenWorldProgression progression, string regionId, string displayLabel, WorldInteractionKind kind, Color color)
         {
             owner = progression; RegionId = regionId; label = displayLabel; Kind = kind; accent = color;
+            if (kind == WorldInteractionKind.Checkpoint)
+            {
+                // Place the beacon at the existing save trigger, with the shelter to its west.
+                campFrames = CitySprites.Load("camp", 4, 32f, 0f);
+                camp = MakePart("Checkpoint camp", new Vector2(-1.56f, -.75f), Vector2.one, Color.white, -2);
+                camp.sprite = campFrames[0];
+                core = MakePart("Save beacon", new Vector2(0f, .09f), new Vector2(.10f, .24f), accent, -1);
+                return;
+            }
             bool fragment = kind == WorldInteractionKind.Fragment;
             MakePart("Foot", new Vector2(0,-.63f), new Vector2(fragment ? .6f : 1.2f,.22f), new Color(.10f,.16f,.19f), 18);
             MakePart("Housing", new Vector2(0,-.10f), new Vector2(fragment ? .32f : .48f, fragment ? .32f : 1.02f), new Color(.19f,.28f,.30f), 18);
@@ -46,6 +57,12 @@ namespace Synaptrace.World
                 : Kind == WorldInteractionKind.Fragment ? owner.IsFragmentCollected(RegionId)
                 : Kind == WorldInteractionKind.Checkpoint && owner.IsCheckpointUnlocked(RegionId);
             core.color = active ? new Color(.5f,1f,.66f) : accent;
+            if (camp != null)
+            {
+                camp.sprite = campFrames[active ? Mathf.FloorToInt(Time.time * 7f) % campFrames.Length : 0];
+                camp.color = active ? Color.white : new Color(.68f, .72f, .8f);
+                return;
+            }
             float pulse = .94f + Mathf.Sin(Time.time * 2.5f + transform.position.x) * .06f;
             halo.localScale = new Vector3(pulse * 1.05f, pulse * 1.35f,1);
             if (Kind == WorldInteractionKind.Fragment) core.enabled = !active;

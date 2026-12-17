@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Synaptrace.Adaptation;
 using Synaptrace.Combat;
 using Synaptrace.Core;
@@ -36,17 +35,13 @@ namespace Synaptrace.World
         public IReadOnlyList<OpenWorldPlatform> Platforms => platforms;
         public bool IsBuilt { get; private set; }
         private readonly List<OpenWorldPlatform> platforms = new List<OpenWorldPlatform>();
-        private readonly Dictionary<int, Tile> industrialTiles = new Dictionary<int, Tile>();
         private readonly List<Object> ownedAssets = new List<Object>();
         private Transform worldRoot;
         private Transform enemyRoot;
         private PhysicsMaterial2D contactMaterial;
         private Font signageFont;
-        private TileBase[] structuralTiles;
+        private readonly Tile[] deck = new Tile[6];
         private readonly Tilemap[] structure = new Tilemap[5];
-        private readonly Tilemap[] decoration = new Tilemap[5];
-        private readonly Tilemap[] backdrop = new Tilemap[5];
-        private readonly OpenWorldMeshBuilder[] platformEdges = new OpenWorldMeshBuilder[5];
 
         private void Awake()
         {
@@ -68,12 +63,9 @@ namespace Synaptrace.World
             enemyRoot = Container("Encounters - persistent open world", worldRoot);
             contactMaterial = new PhysicsMaterial2D("Open world zero friction") { friction = 0f, bounciness = 0f };
             ownedAssets.Add(contactMaterial);
-            structuralTiles = Resources.LoadAll<TileBase>("Synaptrace/Tiles/Transit").OrderBy(tile => tile.name).ToArray();
             BuildTilemaps();
             platforms.AddRange(CreatePlatformLayout());
             foreach (OpenWorldPlatform platform in platforms) BuildPlatform(platform);
-            for (int i = 0; i < Regions.Length; i++)
-                platformEdges[i].Create("Bevels and walkable edges / " + Regions[i].DisplayName, worldRoot, 3);
             PaintWorldDetail();
             BuildRecoveryPads();
             BuildHazards();
@@ -164,15 +156,21 @@ namespace Synaptrace.World
 
         private void BuildTilemaps()
         {
-            Grid grid = Container("Tile world - 0.5 unit / 18 pixel CC0 tiles", worldRoot).gameObject.AddComponent<Grid>();
+            Grid grid = Container("City decks - 16 pixels per half unit", worldRoot).gameObject.AddComponent<Grid>();
             grid.cellSize = new Vector3(CellSize, CellSize, 1f);
+            Sprite[] sprites = CitySprites.Load("deck", deck.Length, 16f / CellSize);
+            for (int i = 0; i < deck.Length; i++)
+            {
+                var tile = ScriptableObject.CreateInstance<Tile>();
+                tile.sprite = sprites[i];
+                tile.colliderType = Tile.ColliderType.None;
+                deck[i] = tile;
+                ownedAssets.Add(tile);
+            }
             for (int i = 0; i < Regions.Length; i++)
             {
                 Transform root = Container(Regions[i].DisplayName, grid.transform);
-                backdrop[i] = Map(root, "Architecture and infrastructure", -14);
                 structure[i] = Map(root, "Collision matched terrain", 2);
-                decoration[i] = Map(root, "Kenney props and functional signs", 4);
-                platformEdges[i] = new OpenWorldMeshBuilder();
             }
         }
 
@@ -189,161 +187,29 @@ namespace Synaptrace.World
             {
                 platform.AddComponent<SurfaceModifier>().Configure(SurfaceType.Water, 0.82f, 1f, 1f, 1f, 1f, 1f, true, true, 0f);
             }
-            PaintRect(structure[spec.Region], spec.Bounds, spec.Region, true);
-            // Continuous fine edges make the exact collision boundary readable at every resolution.
-            OpenWorldMeshBuilder edge = platformEdges[spec.Region];
-            Color c = Regions[spec.Region].Accent;
-            // Front fascia, lit bevel and cast underside shadow give tile geometry depth.
-            edge.QuadGradient(spec.Bounds.xMin, spec.Bounds.yMin - 0.12f, spec.Bounds.width, 0.18f,
-                new Color(0.016f, 0.023f, 0.035f, 0.5f), new Color(0.024f, 0.037f, 0.055f, 0.9f));
-            edge.QuadGradient(spec.Bounds.xMin, spec.Bounds.yMax - 0.19f, spec.Bounds.width, 0.14f,
-                new Color(0.13f, 0.19f, 0.23f, 0.55f), new Color(0.4f, 0.53f, 0.59f, 0.75f));
-            edge.Quad(spec.Bounds.xMin, spec.Bounds.yMax - 0.045f, spec.Bounds.width, 0.045f, c);
-            edge.Quad(spec.Bounds.xMin, spec.Bounds.yMin, spec.Bounds.width, 0.065f, new Color(0.025f, 0.04f, 0.06f));
+            Rect bounds = spec.Bounds;
+            int top = Mathf.RoundToInt(bounds.yMax / CellSize) - 1;
+            int start = Mathf.RoundToInt(bounds.xMin / CellSize);
+            for (int x = start; x < Mathf.RoundToInt(bounds.xMax / CellSize); x++)
+            for (int y = Mathf.RoundToInt(bounds.yMin / CellSize); y <= top; y++)
+            {
+                int role = y == top ? (x - start) % 4 : 4 + Hash(x, y, spec.Region) % 2;
+                structure[spec.Region].SetTile(new Vector3Int(x, y, 0), deck[role]);
+            }
         }
 
         private void PaintWorldDetail()
         {
-            for (int r = 0; r < 5; r++)
+            for (int i = 0; i < Regions.Length; i++)
             {
-                float left = r * 80;
-                Tilemap map = backdrop[r];
-                Color accent = Regions[r].Accent;
-                // Sparse ruined frames expose the skyline. Dense opaque panel walls
-                // destroy parallax depth and compete with the playable silhouettes.
-                for (int building = 0; building < 5; building++)
-                {
-                    int bx = (int)((left + building * 14f + 17f) / CellSize);
-                    int height = 6 + Hash(building, r, 7) % 14;
-                    for (int y = -11; y < height; y++)
-                    {
-                        for (int x = bx; x < bx + 5; x++)
-                        {
-                            bool rim = x == bx || x == bx + 4 || y == height - 1;
-                            bool crossbeam = y % 8 == 0;
-                            if (!rim && !crossbeam && y > -3) continue;
-                            TileBase tile = Structural(rim ? 21 : 20, 1);
-                            Put(map, x, y, tile, new Color(0.10f + r * 0.006f, 0.14f, 0.18f, 0.86f));
-                        }
-                    }
-                    Put(map, bx + 2, 1 + building % 3, Industrial(10),
-                        new Color(accent.r * 0.38f, accent.g * 0.38f, accent.b * 0.38f, 0.55f));
-                }
-                // Actual open licensed props: suspended pipes, ladders, cargo, fans and industrial rails.
-                for (int x = 5; x < 157; x += 15)
-                {
-                    int wx = (int)(left / CellSize) + x;
-                    int tile = new[] { 69, 70, 74, 89, 90, 104, 105 }[Hash(x, r, 9) % 7];
-                    Put(decoration[r], wx, 0, Industrial(tile), Color.Lerp(new Color(.55f,.61f,.64f), accent, 0.16f));
-                    if (Hash(x, r, 12) % 5 == 0)
-                        for (int y = 1; y < 7; y++) Put(map, wx, y, Industrial(11), new Color(0.22f, 0.29f, 0.33f, 0.64f));
-                    Put(map, wx, -3, Industrial(23), new Color(0.18f, 0.25f, 0.3f, 0.7f));
-                }
-                for (int x = 0; x < 160; x++)
-                {
-                    Put(map, (int)(left / CellSize) + x, -14, Industrial(r == 1 ? 17 : 81), new Color(0.22f, 0.27f, 0.32f));
-                    if (x % 14 == 5)
-                        Put(decoration[r], (int)(left / CellSize) + x, -2, Industrial(53), new Color(accent.r * .6f, accent.g * .6f, accent.b * .6f, 0.65f));
-                }
-                AddArchitecture(r);
-                Label(Regions[r].DisplayName.ToUpperInvariant(), new Vector2(left + 6.5f, 3.65f), accent, 0.061f);
-                Label("0" + (r + 1) + "   /   THE SEVERED CITY", new Vector2(left + 6.5f, 3.08f), new Color(0.4f, 0.52f, 0.62f), 0.029f);
-                if (r < 4)
-                {
-                    Label("RELAY UPLINK", new Vector2(left + 44f, 11f), accent, 0.047f);
-                    Label("ARCHIVE  /  SERVICE TUNNELS", new Vector2(left + 42f, -3.9f), new Color(0.5f, 0.62f, 0.68f), 0.032f);
-                    Label("ASCEND  >", new Vector2(left + 13.5f, 0.7f), accent, 0.035f);
-                    Label("NEXT DISTRICT  >", new Vector2(left + 76f, 1.5f), accent, 0.035f);
-                }
-                structure[r].CompressBounds();
-                decoration[r].CompressBounds();
-                backdrop[r].CompressBounds();
+                structure[i].CompressBounds();
+                if (i == Regions.Length - 1) continue;
+                float left = Regions[i].Bounds.xMin;
+                Label("RELAY UPLINK", new Vector2(left + 44f, 11f), Color.white, .047f);
+                Label("ARCHIVE  /  SERVICE TUNNELS", new Vector2(left + 42f, -3.9f), Color.white, .032f);
+                Label("ASCEND  >", new Vector2(left + 13.5f, .7f), Color.white, .035f);
+                Label("NEXT DISTRICT  >", new Vector2(left + 76f, 1.5f), Color.white, .035f);
             }
-        }
-
-        private void AddArchitecture(int region)
-        {
-            OpenWorldMeshBuilder art = new OpenWorldMeshBuilder();
-            float left = region * 80f;
-            Color dark = new Color(0.035f, 0.065f, 0.095f);
-            Color metal = new Color(0.11f, 0.17f, 0.22f);
-            Color accent = Regions[region].Accent;
-            // An arrival canopy gives district lettering a physical home.
-            art.QuadGradient(left + 2.8f, 2.65f, 7.4f, 1.65f, dark, new Color(.07f,.11f,.15f));
-            art.Quad(left + 2.8f, 4.27f, 7.4f, .035f, new Color(accent.r,accent.g,accent.b,.42f));
-            art.Quad(left + 2.8f, 2.65f, .06f, 1.65f, accent * .62f);
-            art.Line(new Vector2(left + 3.25f,4.3f), new Vector2(left + 3.25f,6.2f), .04f, metal);
-            art.Line(new Vector2(left + 9.7f,4.3f), new Vector2(left + 9.7f,6.2f), .04f, metal);
-            for (int i = 0; i < 4; i++)
-            {
-                float x = left + 12f + i * 21f;
-                art.Quad(x, -6f, 0.24f, 19f, dark);
-                art.Quad(x + .2f, -6f, .045f, 19f, metal);
-                art.Quad(x - 0.4f, 6.2f, 7f, 0.14f, dark);
-                art.Quad(x + 0.15f, 2.4f, 0.035f, 1.4f, new Color(accent.r, accent.g, accent.b, 0.13f));
-                for (int cable = 0; cable < 3; cable++)
-                    art.Line(new Vector2(x, 12f + cable * 0.15f), new Vector2(x + 21f, 11f + cable * 0.15f), 0.018f, metal);
-            }
-            if (region == 0)
-            {
-                // Wrecked transit car with lit windows, bogies and its severed overhead rail.
-                art.Quad(left + 30f, 1.1f, 16f, 2.1f, metal);
-                art.Quad(left + 29.5f, 3.2f, 17f, 0.18f, dark);
-                for (int i = 0; i < 7; i++) art.Quad(left + 31f + i * 2f, 2.1f, 1.3f, 0.65f, new Color(0.12f, 0.4f, 0.48f));
-                art.Quad(left + 31f, 1.5f, 13f, 0.08f, accent * 0.55f);
-                art.QuadGradient(left + 30f, 1.1f, 16f, .45f, dark, metal);
-                for (int wheel = 0; wheel < 4; wheel++) art.Disc(new Vector2(left + 32f + wheel * 3.8f,.85f),.36f,dark,24);
-                art.Line(new Vector2(left + 31f,3.4f),new Vector2(left + 34f,5f),.055f,metal);
-            }
-            else if (region == 1)
-            {
-                // Crane silhouettes and stacked cargo make the salvage basin distinct.
-                for (int i = 0; i < 3; i++)
-                {
-                    float x = left + 14f + i * 24f;
-                    art.Line(new Vector2(x, 1f), new Vector2(x + 3f, 15f), 0.5f, metal);
-                    art.Line(new Vector2(x - 5f, 15f), new Vector2(x + 12f, 15f), 0.3f, metal);
-                    art.Line(new Vector2(x + 10f, 15f), new Vector2(x + 10f, 5f), 0.04f, accent * 0.4f);
-                    art.Triangle(new Vector2(x - 5f, 15f), new Vector2(x + 3f, 18f), new Vector2(x + 12f, 15f), dark);
-                }
-                for (int i = 0; i < 18; i++)
-                    art.Quad(left + 3f + i * 4.2f, 0.3f, 2.9f, 1f + (i % 3) * 0.7f, Color.Lerp(dark, new Color(0.35f, 0.22f, 0.14f), (i % 4) * 0.18f));
-            }
-            else if (region == 2)
-            {
-                art.Quad(left, -5.8f, 80f, 1.8f, new Color(0.035f, 0.28f, 0.28f, 0.8f));
-                art.Quad(left, -4f, 80f, 0.06f, accent * 0.6f);
-                for (int i = 0; i < 38; i++)
-                {
-                    float x = left + i * 2.1f;
-                    art.Quad(x, -4.7f + (i % 3) * 0.12f, 0.8f, 0.035f, new Color(0.15f, 0.67f, 0.53f, 0.45f));
-                    art.Line(new Vector2(x, 7f), new Vector2(x + 0.8f, 3f + i % 3), 0.075f, new Color(0.12f, 0.28f, 0.22f));
-                }
-            }
-            else if (region == 3)
-            {
-                for (int i = 0; i < 17; i++)
-                {
-                    float x = left + 2f + i * 4.6f;
-                    art.Quad(x, 0.6f, 2.4f, 4.4f, dark);
-                    for (int slot = 0; slot < 8; slot++)
-                    {
-                        art.Quad(x + 0.2f, 1f + slot * 0.48f, 1.8f, 0.18f, metal);
-                        art.Quad(x + 0.22f, 1f + slot * 0.48f, 0.12f, 0.13f, accent * (slot % 2 == 0 ? 0.7f : 0.3f));
-                    }
-                }
-                art.Line(new Vector2(left + 7f, 14f), new Vector2(left + 73f, 14f), 0.25f, metal);
-                for (int i = 0; i < 15; i++) art.Quad(left + i * 5f, 13.5f, 1.3f, 0.08f, accent * 0.8f);
-            }
-            else
-            {
-                art.Quad(382f, 4f, 13f, 25f, dark);
-                art.Triangle(new Vector2(381f, 29f), new Vector2(388.5f, 42f), new Vector2(396f, 29f), metal);
-                for (int i = 0; i < 7; i++) art.Quad(384f + i * 1.5f, 4f, 0.11f, 30f, new Color(accent.r, accent.g, accent.b, 0.26f));
-                art.Quad(388.1f, 9f, 0.8f, 30f, new Color(0.9f, 0.3f, 0.48f, 0.17f));
-                Label("THE SIGNAL WARDEN", new Vector2(388f, 14.5f), accent, 0.063f);
-            }
-            art.Create("District landmark / " + Regions[region].DisplayName, worldRoot, -9);
         }
 
         private void PopulateEncounters()
@@ -467,7 +333,9 @@ namespace Synaptrace.World
             body.constraints = RigidbodyConstraints2D.FreezeRotation;
             EnemyVisualFactory.ConfigureCollider(enemy.AddComponent<BoxCollider2D>(), archetype);
             enemy.AddComponent<EnemyHealth>();
-            enemy.AddComponent<RushEnemyController>().Configure(Player, visual, archetype);
+            var guard = enemy.AddComponent<RushEnemyController>();
+            guard.Configure(Player, visual, archetype);
+            guard.UseCityFrames();
             enemy.AddComponent<OpenWorldEncounterActivator>().Configure(Player.transform, 23f);
         }
 
@@ -501,54 +369,9 @@ namespace Synaptrace.World
             camera.farClipPlane = 100f;
             CameraFollow2D follow = camera.GetComponent<CameraFollow2D>() ?? camera.gameObject.AddComponent<CameraFollow2D>();
             follow.Configure(Player.transform, new Vector3(1.6f, 1.35f, -10f), 6f, new Vector2(10f, -3.5f), new Vector2(390f, 17f));
-            // Smooth camera suits the dimensional heroine and layered scenery. Classic stages retain pixel snapping.
+            // The skyline snaps independently so the player and aiming remain smooth.
             PixelSnapCamera snap = camera.GetComponent<PixelSnapCamera>();
             if (snap != null) snap.enabled = false;
-        }
-
-        private void PaintRect(Tilemap map, Rect rect, int region, bool solid)
-        {
-            int xMin = Mathf.RoundToInt(rect.xMin / CellSize);
-            int xMax = Mathf.RoundToInt(rect.xMax / CellSize);
-            int yMin = Mathf.RoundToInt(rect.yMin / CellSize);
-            int yMax = Mathf.RoundToInt(rect.yMax / CellSize);
-            Color tint = Color.Lerp(new Color(0.34f, 0.42f, 0.49f), Regions[region].Accent, 0.13f);
-            for (int x = xMin; x < xMax; x++)
-            for (int y = yMin; y < yMax; y++)
-            {
-                int role = y == yMax - 1 ? 1 : 7 + Hash(x, y, region) % 3;
-                if (y == yMax - 1 && x == xMin) role = 0;
-                if (y == yMax - 1 && x == xMax - 1) role = 2;
-                TileBase tile = Structural(role, y == yMax - 1 ? 1 : region == 1 ? 17 : 0);
-                Put(map, x, y, tile, tint);
-            }
-        }
-
-        private TileBase Structural(int role, int fallback)
-        {
-            return structuralTiles != null && role < structuralTiles.Length ? structuralTiles[role] : Industrial(fallback);
-        }
-
-        private Tile Industrial(int index)
-        {
-            if (industrialTiles.TryGetValue(index, out Tile tile)) return tile;
-            tile = ScriptableObject.CreateInstance<Tile>();
-            tile.name = "CC0 Kenney industrial / " + index;
-            tile.sprite = PixelArtLibrary.GetIndustrialTile(index);
-            tile.transform = Matrix4x4.Scale(new Vector3(CellSize, CellSize, 1f));
-            tile.colliderType = Tile.ColliderType.None;
-            tile.flags = TileFlags.None;
-            industrialTiles[index] = tile;
-            ownedAssets.Add(tile);
-            return tile;
-        }
-
-        private static void Put(Tilemap map, int x, int y, TileBase tile, Color color)
-        {
-            Vector3Int cell = new Vector3Int(x, y, 0);
-            map.SetTile(cell, tile);
-            map.SetTileFlags(cell, TileFlags.None);
-            map.SetColor(cell, QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color);
         }
 
         private static Tilemap Map(Transform parent, string name, int sorting)

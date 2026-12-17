@@ -2,6 +2,7 @@ using Synaptrace.Combat;
 using Synaptrace.Core;
 using Synaptrace.Player;
 using Synaptrace.Presentation;
+using Synaptrace.World;
 using UnityEngine;
 
 namespace Synaptrace.Enemies
@@ -54,6 +55,14 @@ namespace Synaptrace.Enemies
         private SpriteRenderer visualRenderer;
         private Color visualBaseColor = Color.white;
         private Vector3 visualBaseScale = Vector3.one;
+        private Sprite[] cityFrames;
+
+        public void UseCityFrames()
+        {
+            string strip = archetype == EnemyArchetype.SignalOrb ? "orb" : archetype.ToString().ToLowerInvariant();
+            cityFrames = CitySprites.Load(strip, 8, 27f, archetype == EnemyArchetype.SignalOrb ? .5f : 0f);
+            ConfigureVisualLayout();
+        }
         private Vector3 visualGroundedPosition;
         private float patrolCenterX;
         private float fixedY;
@@ -596,7 +605,7 @@ namespace Synaptrace.Enemies
                 return;
             }
 
-            float scale = EnemyVisualFactory.GetVisualScale(archetype);
+            float scale = cityFrames == null ? EnemyVisualFactory.GetVisualScale(archetype) : 1f;
             visualBaseScale = new Vector3(scale, scale, 1f);
             visualGroundedPosition = archetype == EnemyArchetype.SignalOrb
                 ? Vector3.zero
@@ -608,7 +617,7 @@ namespace Synaptrace.Enemies
             if (visualRenderer != null)
             {
                 visualBaseColor = visualRenderer.color;
-                visualRenderer.sprite = PixelArtLibrary.GetEnemyFrame(archetype, 0);
+                visualRenderer.sprite = cityFrames == null ? PixelArtLibrary.GetEnemyFrame(archetype, 0) : cityFrames[0];
             }
 
             EnemyHealth health = GetComponent<EnemyHealth>();
@@ -626,14 +635,14 @@ namespace Synaptrace.Enemies
             }
 
             activeAnimationFrame = ResolveAnimationFrame();
-            Sprite requestedSprite = PixelArtLibrary.GetEnemyFrame(archetype, activeAnimationFrame);
+            Sprite requestedSprite = cityFrames == null ? PixelArtLibrary.GetEnemyFrame(archetype, activeAnimationFrame) : cityFrames[activeAnimationFrame];
 
             if (requestedSprite != null)
             {
                 visualRenderer.sprite = requestedSprite;
             }
 
-            bool nativeFacesRight = archetype != EnemyArchetype.Sentinel || activeAnimationFrame >= 3;
+            bool nativeFacesRight = cityFrames != null || archetype != EnemyArchetype.Sentinel || activeAnimationFrame >= 3;
             bool shouldFaceRight = moveDirection > 0f;
             visualRenderer.flipX = nativeFacesRight ? !shouldFaceRight : shouldFaceRight;
             visualRoot.localPosition = visualGroundedPosition;

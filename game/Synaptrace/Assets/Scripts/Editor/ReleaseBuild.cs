@@ -27,7 +27,7 @@ namespace Synaptrace.EditorTools
             string destination = Path.Combine(root,"Builds",review ? "ReviewPlayer" : "Synaptrace","Synaptrace.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
             PlayerSettings.companyName = "Synaptrace";
-            PlayerSettings.bundleVersion = "1.1.0";
+            PlayerSettings.bundleVersion = "1.2.0-preview.1";
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;

@@ -51,6 +51,8 @@ namespace Synaptrace.Player
         private int phaseDirection = 1;
         private bool controlsEnabled = true;
         private bool jumpRequested;
+        private bool jumpHeld;
+        private float jumpLaunchSpeed;
         private bool phaseRequested;
         private bool isTouchingWall;
         private float coyoteRemaining;
@@ -117,12 +119,14 @@ namespace Synaptrace.Player
             {
                 IsWallSliding = false;
                 jumpRequested = false;
+                jumpLaunchSpeed = 0f;
                 ApplyPhaseMovement();
             }
             else
             {
                 ApplyMovement();
                 ApplyJump();
+                ApplyJumpRelease();
                 ApplyWallSlide();
                 ClampFallSpeed();
             }
@@ -151,6 +155,7 @@ namespace Synaptrace.Player
             {
                 moveInput = 0f;
                 jumpRequested = false;
+                jumpLaunchSpeed = 0f;
                 jumpBufferRemaining = 0f;
                 coyoteRemaining = 0f;
                 phaseTimeRemaining = 0f;
@@ -198,6 +203,7 @@ namespace Synaptrace.Player
             body.linearVelocity = Vector2.zero;
             body.angularVelocity = 0f;
             moveInput = 0f;
+            jumpLaunchSpeed = 0f;
             jumpRequested = false;
             coyoteRemaining = 0f;
             jumpBufferRemaining = 0f;
@@ -268,6 +274,7 @@ namespace Synaptrace.Player
 
         private void ReadJumpInput()
         {
+            jumpHeld = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
             {
                 jumpRequested = true;
@@ -327,10 +334,27 @@ namespace Synaptrace.Player
             jumpRequested = false;
         }
 
+        private void ApplyJumpRelease()
+        {
+            if (jumpLaunchSpeed <= 0f) return;
+            Vector2 velocity = body.linearVelocity;
+            // A lift or recoil can take over mid-jump. Never shorten its launch.
+            if (velocity.y <= 0f || velocity.y > jumpLaunchSpeed)
+            {
+                jumpLaunchSpeed = 0f;
+                return;
+            }
+            if (jumpHeld) return;
+            velocity.y = Mathf.Min(velocity.y, jumpLaunchSpeed * .56f);
+            body.linearVelocity = velocity;
+            jumpLaunchSpeed = 0f;
+        }
+
         private void PerformGroundJump()
         {
             Vector2 velocity = body.linearVelocity;
             velocity.y = jumpImpulse * GetGroundJumpMultiplier();
+            jumpLaunchSpeed = velocity.y;
             body.linearVelocity = velocity;
 
             RecordJumpTelemetry();
@@ -346,6 +370,7 @@ namespace Synaptrace.Player
             int jumpDirection = wallDirection != 0 ? -wallDirection : -1;
             Vector2 activeWallJumpImpulse = GetWallJumpImpulse();
             body.linearVelocity = new Vector2(activeWallJumpImpulse.x * jumpDirection, activeWallJumpImpulse.y);
+            jumpLaunchSpeed = activeWallJumpImpulse.y;
             FacingDirection = jumpDirection;
             wallJumpControlTimer = wallJumpControlLockTime;
             IsWallSliding = false;

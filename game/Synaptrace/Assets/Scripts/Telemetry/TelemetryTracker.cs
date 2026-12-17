@@ -55,6 +55,11 @@ namespace Synaptrace.Telemetry
         public List<TelemetryEvent> events;
         public string operatorClass;
         public bool developerModified;
+        public string journeyStart, initialMode, initialClass, modelId;
+        public int initialOnlineUpdates;
+        public bool onlineLearning, settingsChanged, automated;
+        public int relayCount;
+        public bool bossDefeated;
     }
 
     [Serializable] public sealed class TelemetryEvent { public float time; public string utc,kind,detail; }
@@ -80,6 +85,34 @@ namespace Synaptrace.Telemetry
         public string SessionId=>sessionId;
         private string sessionId;
         private float nextExport;
+        private string journeyStart, initialMode, initialClass, modelId;
+        private bool settingsChanged, developerModified, onlineLearning, bossDefeated;
+        private int initialOnlineUpdates, relayCount;
+
+        public void BeginJourney(bool resumed, int restoredRelays, bool restoredBoss,
+            Synaptrace.Adaptation.DifficultyManager difficulty, string operatorName)
+        {
+            journeyStart = resumed ? "continued" : "new";
+            initialMode = difficulty.ModeLabel;
+            initialClass = operatorName;
+            modelId = difficulty.ModelId;
+            initialOnlineUpdates = difficulty.OnlineUpdateCount;
+            onlineLearning = difficulty.CurrentMode == Synaptrace.Adaptation.AdaptationMode.ReinforcementLearning
+                && difficulty.OnlineLearningEnabled;
+            relayCount = restoredRelays;
+            bossDefeated = restoredBoss;
+            RecordEvent("journey", journeyStart);
+        }
+
+        public void RecordSettingChange(string detail)
+        {
+            if (journeyStart == null || !running) return;
+            settingsChanged = true;
+            RecordEvent("settings", detail);
+        }
+
+        public void RecordRelay(string id) { relayCount++; RecordEvent("relay", id); }
+        public void RecordWardenDefeat() { bossDefeated = true; RecordEvent("boss", "signal-warden"); }
         public string LastExportPath { get; private set; } = "";
         private bool running;
         private bool completed;
@@ -94,6 +127,9 @@ namespace Synaptrace.Telemetry
         {
             if (!string.IsNullOrEmpty(sessionId)) ExportSession();
             sessionId = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0,8);
+            journeyStart = initialMode = initialClass = modelId = null;
+            settingsChanged = developerModified = onlineLearning = bossDefeated = false;
+            initialOnlineUpdates = relayCount = 0;
             currentLevelId = string.IsNullOrWhiteSpace(levelId) ? "UnnamedLevel" : levelId;
             completionTime = 0f;
             deathCount = 0;
@@ -205,6 +241,8 @@ namespace Synaptrace.Telemetry
         public void RecordAbility(string name) { if(running && !completed) { abilityCount++;RecordEvent("ability",name); } }
         public void RecordEvent(string kind,string detail)
         {
+            // Persist the flag even after the developer object is destroyed or the event buffer wraps.
+            if (kind == "developer") developerModified = true;
             if(events.Count>=2000) events.RemoveAt(0);
             events.Add(new TelemetryEvent { time=activeSeconds,utc=DateTime.UtcNow.ToString("O"),kind=kind,detail=detail });
             lastEvent=kind+": "+detail;
@@ -249,7 +287,11 @@ namespace Synaptrace.Telemetry
                 level = CreateSnapshot(),
                 encounters = new List<EncounterAttemptSnapshot>(encounterAttempts),
                 events=new List<TelemetryEvent>(events),operatorClass=FindFirstObjectByType<Synaptrace.Player.OperatorLoadout>()?.Spec.Name,
-                developerModified=Synaptrace.Core.DeveloperSession.Instance?.Modified==true
+                developerModified = developerModified || Synaptrace.Core.DeveloperSession.Instance?.Modified == true,
+                journeyStart = journeyStart, initialMode = initialMode, initialClass = initialClass,
+                initialOnlineUpdates = initialOnlineUpdates, modelId = modelId, onlineLearning = onlineLearning,
+                settingsChanged = settingsChanged, relayCount = relayCount, bossDefeated = bossDefeated,
+                automated = Array.Exists(Environment.GetCommandLineArgs(), a => a == "-synaptrace-review" || a == "-runTests")
             }, true);
         }
 

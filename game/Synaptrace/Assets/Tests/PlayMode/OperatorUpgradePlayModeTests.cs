@@ -32,6 +32,53 @@ namespace Synaptrace.PlayMode.Tests
             player.GetComponent<Rigidbody2D>().simulated=false;
             yield return new WaitForSeconds(1.35f);
         }
+        [Test]
+        public void CampaignUsesOriginalPixelLayersAndSixAnimatedCamps()
+        {
+            var sprites = UnityEngine.Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
+            Assert.That(sprites.Count(s => s.name == "Checkpoint camp" && s.sprite != null), Is.EqualTo(6));
+            foreach (string id in new[] {"transit-hub", "wreckage-basin", "sunken-district", "neural-facility", "signal-spire"})
+            foreach (string layer in new[] {"-vista", "-arch"})
+            {
+                var sprite = sprites.Single(s => s.name == id + layer).sprite;
+                Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(560,270)));
+                Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Point));
+            }
+        }
+
+        [Test]
+        public void EarlyReleaseShortensOnlyPlayerJumps()
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var type = player.GetType();
+            var body = player.GetComponent<Rigidbody2D>();
+            void Release(float speed, bool held)
+            {
+                type.GetField("jumpLaunchSpeed", flags).SetValue(player, 13f);
+                type.GetField("jumpHeld", flags).SetValue(player, held);
+                body.linearVelocity = new Vector2(8, speed);
+                type.GetMethod("ApplyJumpRelease", flags).Invoke(player, null);
+            }
+            Release(13f, true);
+            Assert.That(body.linearVelocity.y, Is.EqualTo(13f));
+            Release(13f, false);
+            Assert.That(body.linearVelocity.y, Is.EqualTo(7.28f).Within(.001f));
+            Assert.That(body.linearVelocity.x, Is.EqualTo(8f));
+            Release(20f, false);
+            Assert.That(body.linearVelocity.y, Is.EqualTo(20f), "A lift owns this launch");
+        }
+
+        [Test]
+        public void PilotMetadataRetainsStartingClassAndFlagsChanges()
+        {
+            var tracker = Find("Synaptrace.Telemetry.TelemetryTracker");
+            Call(role, "Apply", Enum.Parse(T("Synaptrace.Player.OperatorRole"), "Engineer"));
+            var json = (string)Call(tracker, "ToExperimentJson");
+            Assert.That(json, Does.Contain("\"initialClass\": \"VANGUARD\""));
+            Assert.That(json, Does.Contain("\"journeyStart\": \"new\""));
+            Assert.That(json, Does.Contain("\"settingsChanged\": true"));
+        }
+
         [UnityTest] public IEnumerator HitsAreNonlethalInvulnerabilityGatesRepeatsAndDeathRestoresHealth()
         {
             float max=(float)P(health,"Maximum");

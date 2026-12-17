@@ -74,6 +74,7 @@ namespace Synaptrace.Adaptation
         public string LastObservationSummary { get; private set; } = "Waiting for an active encounter";
         public string LastActionLabel { get; private set; } = "Hold";
         public string ModelSource => modelSource;
+        public string ModelId => policy != null ? policy.Model.modelId : "none";
         public string CurrentPolicySummary => ModeLabel + " / " + TierLabel + " / " + LastActionLabel;
         public float ObservationSecondsRemaining => Mathf.Max(0f, observationWindowSeconds - windowTime);
         public string SessionLogPath => Path.Combine(DataDirectory, "sessions", sessionId + ".jsonl");
@@ -82,6 +83,7 @@ namespace Synaptrace.Adaptation
         public int VisitedCellCount=>visitedCells.Count;
         public void SetOnlineLearning(bool enabled)
         {
+            if (enabled != onlineLearningEnabled) telemetry?.RecordSettingChange("learning=" + enabled);
             previousState=-1;onlineLearningEnabled=enabled;ResetWindow();
             AddLog("learning-toggle",null,CurrentTier,TabularDifficultyPolicy.Hold,-1);
         }
@@ -146,6 +148,7 @@ namespace Synaptrace.Adaptation
             if (mode == currentMode) return;
             SaveLearning();
             currentMode = mode;
+            telemetry?.RecordSettingChange("mode=" + ModeLabel);
             PlayerPrefs.SetInt(ModePreferenceKey, (int)mode);
             PlayerPrefs.Save();
             // Discard the preceding mode's transition so baselines cannot train the Q table.
@@ -210,6 +213,7 @@ namespace Synaptrace.Adaptation
 
         public void ResetLearning()
         {
+            telemetry?.RecordSettingChange("reset-learning");
             try { if (File.Exists(ModelPath)) File.Delete(ModelPath); }
             catch (Exception error) { Debug.LogWarning("[Synaptrace] Could not remove saved policy: " + error.Message); }
             LoadPolicy(false);
@@ -383,7 +387,7 @@ namespace Synaptrace.Adaptation
             if (decisions.Count >= 10000) decisions.RemoveAt(0);
             decisions.Add(JsonUtility.ToJson(new DecisionRecord
             {
-                operation = operation, sessionId = sessionId, utc = DateTime.UtcNow.ToString("O"),
+                operation = operation, sessionId = sessionId, telemetrySessionId = telemetry?.SessionId, utc = DateTime.UtcNow.ToString("O"),
                 mode = ModeLabel, modelId = policy != null ? policy.Model.modelId : "none",
                 decision = DecisionCount, state = state, tierBefore = tierBefore, tierAfter = CurrentTier,
                 action = action, reward = LastReward, onlineUpdates = OnlineUpdateCount, observation = observation,
@@ -408,6 +412,7 @@ namespace Synaptrace.Adaptation
         {
             public string operation;
             public string sessionId;
+            public string telemetrySessionId;
             public string utc;
             public string mode;
             public string modelId;

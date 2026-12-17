@@ -4,9 +4,17 @@ A Unity side-view exploration game and Computer Science dissertation project inv
 
 The default campaign connects **Transit Hub**, **Wreckage Basin**, **Sunken District**, **Neural Facility**, and **Signal Spire**. Restore four relays, uncover five memories, and defeat the three-phase Signal Warden to complete the transmission. Checkpoints, saved progression, regional fast travel, recoverable underground routes, and rooftop caches support exploration.
 
-The campaign uses three original armored operators with continuously animated joints, mouse aiming, attached weapon grips, recoil and magazine reload motion. Layered architecture, atmospheric haze, distinct landmarks, CC0 tiles, and a synthesized soundtrack surround the side-view world. Rendering and physics are two dimensional.
+## Pixel world preview
+
+Open [the interactive world study](assets-external/pixel-world/index.html) locally to try the five districts and camp. The preview uses a temporary runner. The Unity campaign keeps the three 1.1 operators and their aiming rigs while character design is being developed separately.
+
+The 1.2 preview introduces original layered pixel scenery, 16-pixel platform tiles, four enemy strips, a dedicated Signal Warden and camps at all six save points. Tap jump for a short hop or hold for the full ascent. The campaign uses the existing collisions, save IDs and difficulty policy.
+
+See [world art and pilot checks](docs/pixel-world-pilot.md) before collecting data. The saved 1.1 test results apply to the earlier release.
 
 ## Play
+
+The paths below identify the last packaged 1.1 release. Build the active Unity project to play the pixel preview.
 
 - Windows executable: **Builds/Synaptrace/Synaptrace.exe**.
 - Packaged Windows release: **Builds/Synaptrace-Windows-1.1.0.zip**; extract the entire archive before playing.
@@ -18,7 +26,7 @@ The campaign uses three original armored operators with continuously animated jo
 | Input | Action |
 | --- | --- |
 | A / D or left / right arrows | Move |
-| Space, W, or up arrow | Jump / wall jump |
+| Space, W, or up arrow | Tap or hold to jump / wall jump |
 | Shift | Phase dodge |
 | Mouse | Aim |
 | Hold left mouse | Primary fire |
@@ -32,7 +40,7 @@ The campaign uses three original armored operators with continuously animated jo
 | F5 | Return to checkpoint |
 | F3 | Toggle live diagnostics after enabling it in Settings → Developer tools |
 
-Checkpoints restore health and ammunition; caches also respawn. Enemy attacks deal 14–26 base damage, with class armor applied afterward. Hits grant 0.85 seconds of protection from repeat damage; health regenerates at 8 HP/second after six seconds without damage. Corruption deals 25 base damage per protected interval and is not bypassed by phasing. Falling into the void still returns to the checkpoint.
+Camps restore health and ammunition when activated. Supply caches also respawn. Enemy attacks deal 14–26 base damage, with class armor applied afterward. Hits grant 0.85 seconds of protection from repeat damage; health regenerates at 8 HP/second after six seconds without damage. Corruption deals 25 base damage per protected interval and is not bypassed by phasing. Falling into the void still returns to the checkpoint.
 
 | Class | Health | Primary weapon | Q ability |
 | --- | ---: | --- | --- |
@@ -75,7 +83,7 @@ The included Kenney Pixel Platformer Industrial Expansion is CC0, with 18 × 18 
 - **game/Synaptrace/** — active Unity project, editors, and tests.
 - **ml/** — training, shared policy contract, model, and evaluation.
 - **docs/** — current guide and historical dissertation notes.
-- **assets-external/** — art provenance.
+- **assets-external/** — original pixel art source, interactive study and earlier art provenance.
 - **Builds/** — local executable, screenshots, and test outputs, ignored by Git.
 
 **game/Synaptrace2.0** is a separate older project and is not the active build target. Historical prototype documents describe earlier milestones; this README and the playable-game guide describe the current implementation.

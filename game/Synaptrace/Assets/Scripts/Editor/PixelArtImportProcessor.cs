@@ -40,6 +40,8 @@ namespace Synaptrace.EditorTools
                 ? TextureImporterAlphaSource.FromGrayScale
                 : TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
+            if (assetPath.StartsWith(PixelResourceFolder + "City/", System.StringComparison.Ordinal))
+                importer.npotScale = TextureImporterNPOTScale.None;
             importer.mipmapEnabled = false;
             importer.filterMode = UnityEngine.FilterMode.Point;
             importer.textureCompression = TextureImporterCompression.Uncompressed;

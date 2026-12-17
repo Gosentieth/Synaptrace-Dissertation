@@ -1,7 +1,6 @@
 using Synaptrace.Adaptation;
 using Synaptrace.Combat;
 using Synaptrace.Core;
-using Synaptrace.Enemies;
 using Synaptrace.Player;
 using Synaptrace.Presentation;
 using UnityEngine;
@@ -17,6 +16,7 @@ namespace Synaptrace.World
         private OpenWorldProgression owner;
         private EnemyHealth health;
         private SpriteRenderer sprite;
+        private Sprite[] frames;
         private BoxCollider2D hurtbox;
         private Vector2 origin;
         private float attackAt;
@@ -31,14 +31,14 @@ namespace Synaptrace.World
             var go = new GameObject("Signal Warden"); go.transform.position = position;
             var body = go.AddComponent<Rigidbody2D>(); body.bodyType = RigidbodyType2D.Kinematic;
             var hurtbox = go.AddComponent<BoxCollider2D>(); hurtbox.isTrigger = true; hurtbox.size = new Vector2(2.1f,3.2f);
-            var visual = EnemyVisualFactory.Create(go.transform,EnemyArchetype.Brute);
-            visual.localScale = new Vector3(2.8f,2.8f,1);
-            // Brute frames use a foot-aligned pivot. Match the visible feet to the
-            // bottom of the hurtbox so contact never kills below a floating sprite.
-            visual.localPosition = new Vector3(0f, -hurtbox.size.y * .5f - .05f, 0f);
+            var visual = new GameObject("Warden core and vanes").AddComponent<SpriteRenderer>();
+            visual.transform.SetParent(go.transform, false);
+            visual.sortingOrder = 14;
             var health = go.AddComponent<EnemyHealth>(); health.Configure(1100f); health.ConfigureHealthBar(3f,2.2f);
             var boss = go.AddComponent<SignalWarden>(); boss.owner = owner; boss.origin = position;
-            boss.health = health; boss.sprite = visual.GetComponent<SpriteRenderer>(); boss.hurtbox = hurtbox;
+            boss.health = health; boss.sprite = visual; boss.hurtbox = hurtbox;
+            boss.frames = CitySprites.Load("warden", 4, 26f);
+            visual.sprite = boss.frames[0];
             hurtbox.enabled = false;
             boss.attacks = new GameObject("Warden projectiles").transform;
             boss.ResetEncounter(); return boss;
@@ -77,7 +77,7 @@ namespace Synaptrace.World
             hurtbox.enabled = true;
             if (!IsEngaged) { IsEngaged = true; attackAt = Time.time + 2.2f; owner.Notify("SIGNAL WARDEN / Watch the bright wind-up. Jump the low pulses; phase through the fan."); }
             transform.position = origin + new Vector2(Mathf.Sin(Time.time * .7f) * 1.8f, Mathf.Sin(Time.time * 1.2f) * .2f);
-            sprite.flipX = player.x < transform.position.x;
+            sprite.sprite = frames[Mathf.FloorToInt(Time.time * 5f) % frames.Length];
             sprite.color = telegraphing ? Color.Lerp(Color.white, new Color(1,.18f,.45f),Mathf.PingPong(Time.time * 6f,1f)) : Color.white;
             if (telegraphing && Time.time >= telegraphUntil)
             { Fire(); telegraphing = false; attackAt = Time.time + (Health01 > .66f ? 2.4f : Health01 > .33f ? 1.9f : 1.45f); }

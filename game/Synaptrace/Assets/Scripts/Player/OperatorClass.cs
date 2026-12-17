@@ -48,6 +48,8 @@ namespace Synaptrace.Player
         }
         public void Apply(OperatorRole role)
         {
+            if (Spec != null && Spec.Role != role)
+                FindFirstObjectByType<TelemetryTracker>()?.RecordSettingChange("class=" + role);
             Spec=OperatorCatalog.Get(role);
             GetComponent<PlayerController>()?.ConfigureOperator(Spec.Speed,Spec.PhaseCooldown);
             GetComponent<PlayerVitality>()?.Configure(Spec.Health,Spec.Armor);

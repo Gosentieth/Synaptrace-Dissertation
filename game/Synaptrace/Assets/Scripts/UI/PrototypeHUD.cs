@@ -26,8 +26,8 @@ namespace Synaptrace.UI
         private PlayerController player;
         private PlayerWeaponController weapon;
         private DifficultyManager difficulty;
-        private float refreshAt, noticeUntil, regionTitleUntil;
-        private string notice = "", lastWorldStatus = "", lastRegion = "";
+        private float refreshAt, noticeUntil;
+        private string notice = "", lastWorldStatus = "";
         private Vector2 journalScroll;
         private bool resetLearningArmed;
         private readonly System.Collections.Generic.List<Texture2D> textures = new System.Collections.Generic.List<Texture2D>();
@@ -71,11 +71,6 @@ namespace Synaptrace.UI
             if (IsTitleOverlayOpen && Input.GetKeyDown(KeyCode.Escape)) { surface = Surface.None; resetLearningArmed = false; }
             OpenWorldProgression world = OpenWorldProgression.Instance;
             if (world == null || !flow.IsGameplayActive) return;
-            if (lastRegion != world.CurrentRegionName)
-            {
-                lastRegion = world.CurrentRegionName;
-                regionTitleUntil = Time.unscaledTime + 4.5f;
-            }
             if (!string.IsNullOrEmpty(world.StatusMessage) && world.StatusMessage != lastWorldStatus)
             {
                 lastWorldStatus = world.StatusMessage;
@@ -108,16 +103,15 @@ namespace Synaptrace.UI
 
         private void DrawLiveHud(GameFlowController flow, OpenWorldProgression world)
         {
-            Panel(new Rect(28, 25, 348, 113), 0.91f);
-            Fill(new Rect(28, 25, 3, 113), Cyan);
-            Label(new Rect(47, 38, 310, 18), "SYNAPTRACE    /    FIELD LINK", micro, Cyan);
-            Label(new Rect(46, 60, 310, 28), world != null ? world.CurrentRegionName : flow.CurrentLevelName, heading, Paper);
-            Label(new Rect(47, 94, 310, 35), world != null ? world.Objective : flow.CurrentObjective, small, Muted);
+            Panel(new Rect(28, 25, 344, 80), .86f);
+            Fill(new Rect(28, 25, 3, 80), Cyan);
+            Label(new Rect(44, 33, 312, 25), world != null ? world.CurrentRegionName : flow.CurrentLevelName, heading, Paper);
+            Label(new Rect(45, 62, 314, 37), world != null ? world.Objective : flow.CurrentObjective, small, Paper);
             DrawMiniMap(world);
             if (world != null)
             {
-                for (int i = 0; i < 4; i++) Diamond(new Vector2(47 + i * 25, 159), 4, i < world.RelayCount ? Cyan : new Color(0.23f, 0.3f, 0.31f));
-                Label(new Rect(141, 149, 218, 23), world.RelayCount + " / 4 RELAYS RESTORED", micro, Paper);
+                for (int i = 0; i < 4; i++) Diamond(new Vector2(47 + i * 25, 119), 4, i < world.RelayCount ? Cyan : new Color(0.23f, 0.3f, 0.31f));
+                Label(new Rect(141, 109, 218, 23), world.RelayCount + " / 4 RELAYS RESTORED", micro, Paper);
             }
             DrawWeaponHud();
             DrawVitality();
@@ -140,15 +134,8 @@ namespace Synaptrace.UI
                     Panel(new Rect(378, 577, 524, 50), 0.91f);
                     Label(new Rect(394, 583, 492, 37), notice, small, Cyan);
                 }
-                if (Time.unscaledTime < regionTitleUntil && (boss == null || !boss.IsEngaged))
-                {
-                    float a = Mathf.Clamp01((regionTitleUntil - Time.unscaledTime) * 0.8f);
-                    Label(new Rect(390, 78, 500, 22), "ENTERING THE NETWORK", tagStyle, new Color(Sand.r, Sand.g, Sand.b, a));
-                    Label(new Rect(390, 104, 500, 37), lastRegion, mapLabel, new Color(Paper.r, Paper.g, Paper.b, a));
-                }
             }
-            Panel(new Rect(28, 656, 1224, 36), 0.78f);
-            Label(new Rect(44, 662, 945, 23), "A / D  MOVE    SPACE  JUMP    SHIFT  PHASE    LMB  FIRE    RMB  CHARGE    Q  ABILITY    R  RELOAD    E  USE", micro, Muted);
+            Panel(new Rect(978, 656, 274, 36), 0.78f);
             if (Click(new Rect(987, 660, 92, 26), "M  MAP", false, flow.IsGameplayActive)) ToggleSurface(Surface.Map, flow);
             if (Click(new Rect(1088, 660, 148, 26), "ESC  PAUSE", false, flow.IsGameplayActive)) flow.PauseGame();
         }
