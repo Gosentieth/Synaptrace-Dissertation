@@ -1,6 +1,26 @@
-# Synaptrace validation — 13 September 2026
+# Synaptrace validation
 
-## Operator and developer-tools upgrade — version 1.1.0
+## Pixel world preview 1.2.0-preview.1 — 17 December 2026
+
+Unity 6000.3.10f1 ran the campaign checks on Windows using separate data directories. The previous operators, weapons and loadouts remain in this build.
+
+| Check | Result | Local evidence |
+| --- | --- | --- |
+| Unity EditMode | 18 of 18 passed | `Builds/PixelValidation/final-edit.xml` |
+| Unity PlayMode | 17 of 17 passed | `Builds/PixelValidation/final-play.xml` |
+| Policy and pilot export tests | 13 of 13 Python tests passed | `python -m unittest discover -s ml/tests -p "test_*.py"` |
+| C# policy contract | 5,225 assertions passed | `ml/experiments/csharp-test-results.json` |
+| Windows review and release players | Both built successfully | `Builds/PixelValidation/final-windows.log` |
+| World camera | Ten 1600 × 900 frames from five districts, including the Warden approach | `Builds/PixelValidation/FinalCamera/` |
+| Extracted Windows release | All 177 files matched the source build. The extracted player loaded OpenWorld. | `Builds/PixelValidation/package-world.json` and `Builds/PixelValidation/final-smoke.log` |
+
+PlayMode coverage includes the five district layers, six camps, jump release, lift launches, checkpoint recovery, relay routes, the Warden gate and class change tracking. The CSV extractor flagged all 21 campaign sessions from this test run as automated. The developer export linked the decision log to its telemetry session. These records must stay out of participant results.
+
+The scripted review moves the player to fixed positions and freezes nearby enemies. In batch mode the development player renders the world camera directly, which excludes screen-space menus and the HUD. This check caught a cropped train below its track and a camp overhanging the arena ledge. Both were corrected without moving the checkpoint or changing platform geometry.
+
+The archive is `Builds/Synaptrace-Windows-1.2.0-preview.1.zip`. The startup check used an isolated save directory. The review player exited successfully with the existing ComputeBuffer disposal warning on shutdown. A manual playthrough, balancing and participant evaluation are still outstanding.
+
+## Operator and developer-tools upgrade — version 1.1.0, 13 September 2026
 
 The campaign now creates continuous joint rigs for Vanguard, Strider and Engineer. The upgrade changes movement acceleration/braking, aim smoothing, weapon grip/reload/recoil motion, class weapons and abilities, health/damage/recovery, and Settings telemetry/sandbox controls. The world, save format and bundled Q-table remain compatible.
 
@@ -16,7 +36,7 @@ The four added PlayMode tests cover nonlethal damage, repeated-hit protection, i
 
 Final review covers title/arrival, all three operators at idle, two continuous stride moments, firing and reload, class selection, and all four developer tabs. Visual inspection corrected elbow/knee bend direction, stride rate and the supply-cache styling. The review invokes combat and class APIs, supplies velocity to the rig while holding the body in place, and isolates data beneath `Builds/ReviewData-Upgrade-Final`; it does not simulate a manual mouse/keyboard playthrough. JSON/CSV export contents were checked for expected events, finite numeric samples, ordered timestamps and test/learning metadata. No managed exception appeared in the final player log. The previously observed engine ComputeBuffer shutdown warning remains.
 
-Current release: `Builds/Synaptrace/Synaptrace.exe`, packaged with its runtime files and updated quick-start guide as `Builds/Synaptrace-Windows-1.1.0.zip`. Prior archives are retained. The final rendering adjustments were checked through rebuilt Windows players after the full gameplay suite passed; they do not change combat rules or traversal geometry.
+The 1.1.0 release is archived with its runtime files and quick-start guide as `Builds/Synaptrace-Windows-1.1.0.zip`. The final rendering adjustments were checked through rebuilt Windows players after the full gameplay suite passed. They do not change combat rules or traversal geometry.
 
 The class balance has not been calibrated in a human play study. The earlier simulator's published results describe its original synthetic assumptions and do not establish efficacy for the new health/class rules. Runtime frame measurements include startup/menu overhead, and scripted captures are rendering checks rather than a hardware benchmark.
 

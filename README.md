@@ -10,14 +10,14 @@ Open [the interactive world study](assets-external/pixel-world/index.html) local
 
 The 1.2 preview introduces original layered pixel scenery, 16-pixel platform tiles, four enemy strips, a dedicated Signal Warden and camps at all six save points. Tap jump for a short hop or hold for the full ascent. The campaign uses the existing collisions, save IDs and difficulty policy.
 
-See [world art and pilot checks](docs/pixel-world-pilot.md) before collecting data. The saved 1.1 test results apply to the earlier release.
+See the [preview validation results](docs/validation-results.md) and [pilot checks](docs/pixel-world-pilot.md) before collecting data.
 
 ## Play
 
-The paths below identify the last packaged 1.1 release. Build the active Unity project to play the pixel preview.
+The local Windows preview shares the 1.1 save location by default. Use a separate data directory for testing. Compiled builds are excluded from Git.
 
 - Windows executable: **Builds/Synaptrace/Synaptrace.exe**.
-- Packaged Windows release: **Builds/Synaptrace-Windows-1.1.0.zip**; extract the entire archive before playing.
+- Extract **Builds/Synaptrace-Windows-1.2.0-preview.1.zip** in full before playing.
 - Active Unity project: **game/Synaptrace**, Unity **6000.3.10f1**.
 - Default scene: **Assets/Scenes/OpenWorld.unity**.
 - Press **Enter** to begin or continue an existing save.

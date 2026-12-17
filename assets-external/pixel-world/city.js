@@ -229,7 +229,6 @@ function crane(x,y,size,c,lit){
   g.restore();
 }
 scene('transit-hub',()=>{g.drawImage(sky,-40,0);g.drawImage(skyline,-40,0)},()=>g.drawImage(frame,-40,0));
-scenes.train=layer(()=>train(144),200,152);
 scene('wreckage-basin',()=>{
   gradient(0,270,'#583649','#c4513f','#fb8b42','#ffc36b','#612b3b');
   disk(181,98,33,'#ffb149');disk(181,98,29,'#ffe396');
@@ -417,6 +416,7 @@ const sheets=(id,w,h,n,fn)=>{
     g.save();g.translate(w*i,0);g.beginPath();g.rect(0,0,w,h);g.clip();fn(i);g.restore()
   }},w*n,h);
 };
+sheets('train',200,152,1,()=>train(148));
 sheets('camp',132,84,4,shelter);
 sheets('deck',16,16,6,f=>{
   box(0,0,16,16,black);box(0,1,15,14,night);

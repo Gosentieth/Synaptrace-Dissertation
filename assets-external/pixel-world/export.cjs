@@ -19,6 +19,9 @@ for (const [name,canvas] of Object.entries(textures)) {
   const {data} = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
   const alpha = data.filter((_,i)=>i%4===3);
   assert(alpha.some(a=>a>0),name+' is empty');
+  if (name==='train') {
+    for (let i=0;i<4;i++) assert(alpha[141*canvas.width+7+48*i]===255,'Missing carriage '+(i+1));
+  }
   assert.equal(alpha.every(a=>a===255),name.endsWith('-vista')||name==='deck',name+' alpha');
   fs.writeFileSync(path.join(folder,name+'.png'),canvas.toBuffer('image/png'));
 }

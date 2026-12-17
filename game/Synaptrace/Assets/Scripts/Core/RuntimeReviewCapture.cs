@@ -28,7 +28,7 @@ namespace Synaptrace.Core
         {
             Directory.CreateDirectory(output);
             yield return new WaitForSecondsRealtime(3);
-            yield return Capture("01-title.png");
+            if (!Application.isBatchMode) yield return Capture("01-title.png");
             GameFlowController.Instance.StartCampaign();
             yield return new WaitForSecondsRealtime(3);
             yield return Capture("02-transit-arrival.png");
@@ -65,6 +65,12 @@ namespace Synaptrace.Core
             progression.Player.SetControlsEnabled(false);
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Capture("08-warden.png");
+            if (Application.isBatchMode)
+            {
+                File.WriteAllText(Path.Combine(output, "capture-complete.txt"), "Captured the world camera without screen-space menus or HUD.");
+                Application.Quit(0);
+                yield break;
+            }
             FindFirstObjectByType<Synaptrace.UI.PrototypeHUD>().ShowMapForReview();
             yield return Capture("09-world-map.png");
             FindFirstObjectByType<Synaptrace.UI.PrototypeHUD>().ShowJournalForReview();
@@ -127,8 +133,50 @@ namespace Synaptrace.Core
         private IEnumerator Capture(string filename)
         {
             yield return new WaitForEndOfFrame();
-            var texture = ScreenCapture.CaptureScreenshotAsTexture();
-            if (texture != null) { File.WriteAllBytes(Path.Combine(output,filename),texture.EncodeToPNG()); Destroy(texture); }
+            // A hidden Windows player can have an empty back buffer even when the scene is live.
+            var texture = Application.isBatchMode ? CaptureWorld() : ScreenCapture.CaptureScreenshotAsTexture();
+            if (texture == null)
+            {
+                Debug.LogError("Could not capture " + filename);
+                Application.Quit(1);
+                yield break;
+            }
+            try
+            {
+                var pixels = texture.GetPixels32();
+                if (Array.TrueForAll(pixels, p => p.Equals(pixels[0])))
+                {
+                    Debug.LogError("Blank review frame: " + filename);
+                    Application.Quit(1);
+                    yield break;
+                }
+                File.WriteAllBytes(Path.Combine(output,filename),texture.EncodeToPNG());
+            }
+            finally { Destroy(texture); }
+        }
+
+        private static Texture2D CaptureWorld()
+        {
+            Camera camera = Camera.main;
+            var previous = camera.targetTexture;
+            var active = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(Screen.width, Screen.height, 24);
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                image.Apply();
+                return image;
+            }
+            finally
+            {
+                camera.targetTexture = previous;
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(target);
+            }
         }
     }
 }

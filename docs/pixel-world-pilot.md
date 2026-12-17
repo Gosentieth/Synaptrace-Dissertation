@@ -28,7 +28,7 @@ The exporter checks the names, dimensions and transparency of all 18 textures an
 
 ## Pilot checks
 
-Treat version 1.2.0-preview.1 as a development build until the Unity suites, a Windows build and a manual traversal have passed. Keep the archived 1.1.0 package for comparison. Before a pilot, check all four relay climbs, service lifts, combat telegraphs, each camp on approach and after reloading, and both Warden cover ledges. Check a tap, a held jump and an early release on a lift. Verify map and pause input, then review the exported data.
+The [automated checks and Windows builds](validation-results.md) passed for 1.2.0-preview.1. Keep the archived 1.1.0 package for comparison. Before a pilot, play through all four relay climbs and check service lifts, combat telegraphs, each camp on approach and after reloading, and both Warden cover ledges. Check a tap, a held jump and an early release on a lift. Verify map and pause input, then review the exported data.
 
 1. Agree on the research protocol, consent process and measures before recruiting. Use an anonymous run code and keep the participant-to-run mapping separate from the game files.
 2. Freeze the build, operator, task, duration or completion rule, difficulty condition and online learning setting. Record the assigned condition and order separately. For a within-player comparison, counterbalance the order across participants.

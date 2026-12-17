@@ -25,11 +25,13 @@ namespace Synaptrace.World
             owner = progression; RegionId = regionId; label = displayLabel; Kind = kind; accent = color;
             if (kind == WorldInteractionKind.Checkpoint)
             {
-                // Place the beacon at the existing save trigger, with the shelter to its west.
-                campFrames = CitySprites.Load("camp", 4, 32f, 0f);
-                camp = MakePart("Checkpoint camp", new Vector2(-1.56f, -.75f), Vector2.one, Color.white, -2);
+                // The arena ledge starts just west of the beacon. Face the tent inland there.
+                bool faceEast = regionId == "spire-arena";
+                campFrames = CitySprites.Load("camp", 4, 32f, 2f / 84f);
+                camp = MakePart("Checkpoint camp", new Vector2(faceEast ? 1.56f : -1.56f, -.75f), Vector2.one, Color.white, -2);
+                camp.flipX = faceEast;
                 camp.sprite = campFrames[0];
-                core = MakePart("Save beacon", new Vector2(0f, .09f), new Vector2(.10f, .24f), accent, -1);
+                core = MakePart("Save beacon", new Vector2(0f, -.17f), new Vector2(.10f, .24f), accent, -1);
                 return;
             }
             bool fragment = kind == WorldInteractionKind.Fragment;

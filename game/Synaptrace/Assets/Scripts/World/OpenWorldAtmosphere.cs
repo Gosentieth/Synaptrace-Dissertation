@@ -85,8 +85,10 @@ namespace Synaptrace.World
                 arches[i].transform.localPosition = Vector3.left * Mathf.Round(progress * 39f);
             }
             train.enabled = vistas[0].enabled;
+            // The train and skyline use the same top edge, but have different heights.
+            float railOffset = (vistas[0].sprite.rect.height - train.sprite.rect.height) * .5f;
             train.transform.localPosition = vistas[0].transform.localPosition +
-                new Vector3(Mathf.Round(Mathf.Repeat(Time.time * 34f, 760f)) - 380f, -59f, 0f);
+                new Vector3(Mathf.Round(Mathf.Repeat(Time.time * 34f, 760f)) - 380f, railOffset, 0f);
         }
     }
 }
