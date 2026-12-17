@@ -2,6 +2,8 @@
 
 A Unity side-view exploration game and Computer Science dissertation project investigating reinforcement-learning-driven adaptive difficulty.
 
+Start with the [December 2026 project handoff](docs/project-handoff.md) for the playable baseline, the open character and weapon decisions, build instructions, evidence and pilot checklist.
+
 The default campaign connects **Transit Hub**, **Wreckage Basin**, **Sunken District**, **Neural Facility**, and **Signal Spire**. Restore four relays, uncover five memories, and defeat the three-phase Signal Warden to complete the transmission. Checkpoints, saved progression, regional fast travel, recoverable underground routes, and rooftop caches support exploration.
 
 ## Pixel world preview
