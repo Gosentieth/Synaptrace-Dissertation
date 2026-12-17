@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "assertions": 5225,
+  "source": "actual Unity TabularDifficultyPolicy.cs",
+  "model": "sim-q-v1-seed73129-ep24000"
+}

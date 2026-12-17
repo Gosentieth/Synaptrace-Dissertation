@@ -39,18 +39,33 @@ namespace Synaptrace.Combat
         private bool reloading;
         private bool charging;
         private Vector2 lastAimDirection = Vector2.right;
+        private WeaponSpec equippedSpec;
+        private OperatorLoadout loadout;
+        private Transform gunBody,barrel,magazine,signal;
+        private float visualAngle;
+        private float reloadStartedAt;
+        public WeaponSpec Spec => equippedSpec ?? WeaponCatalog.Core;
+        public Vector2 AimDirection => lastAimDirection;
+        public float Reload01 => reloading ? Mathf.Clamp01((Time.time-reloadStartedAt)/Spec.ReloadSeconds) : 0;
+        public Vector3 TriggerHand => heldWeaponRenderer!=null ? heldWeaponRenderer.transform.position : transform.position;
+        public Vector3 SupportHand => magazine!=null && reloading ? magazine.position : heldWeaponRenderer!=null ? heldWeaponRenderer.transform.TransformPoint(new Vector3(.25f,-.04f,0)) : transform.position;
+        public void Equip(WeaponSpec spec)
+        {
+            equippedSpec=spec; CancelCharge();CancelReload();
+            if(weapon!=null) { weapon.Magazine=Mathf.Min(weapon.Magazine,spec.MagazineSize);weapon.Reserve=Mathf.Min(weapon.Reserve,spec.MaxReserve); }
+        }
 
         public int ActiveSlot => 0;
         public bool IsArmed => weapon != null;
         public bool IsReloading => reloading;
         public bool IsCharging => charging;
         public int OccupiedSlotCount => weapon != null ? 1 : 0;
-        public string ActiveWeaponName => weapon != null ? WeaponCatalog.Core.DisplayName : "UNARMED";
+        public string ActiveWeaponName => weapon != null ? Spec.DisplayName : "UNARMED";
         public int MagazineAmmo => weapon != null ? weapon.Magazine : 0;
         public int ReserveAmmo => weapon != null ? weapon.Reserve : 0;
         public string ReloadStatus => reloading ? "RELOADING" : string.Empty;
         public float Charge01 => charging
-            ? Mathf.Clamp01((Time.time - chargeStartedAt) / WeaponCatalog.Core.FullChargeSeconds)
+            ? Mathf.Clamp01((Time.time - chargeStartedAt) / Spec.FullChargeSeconds)
             : 0f;
         public bool LastShotWasCharged { get; private set; }
         public float LastAppliedRecoil { get; private set; }
@@ -62,6 +77,8 @@ namespace Synaptrace.Combat
         private void Awake()
         {
             player = GetComponent<PlayerController>();
+            loadout=GetComponent<OperatorLoadout>();
+            if(loadout!=null) equippedSpec=loadout.Spec.Weapon;
             CreateHeldWeaponVisual();
             UpdateHeldWeaponVisual();
         }
@@ -95,6 +112,13 @@ namespace Synaptrace.Combat
                 return;
             }
 
+            if(loadout!=null)
+            {
+                if(Input.GetMouseButton(0) && !charging) TryFire(lastAimDirection);
+                if(Input.GetMouseButtonDown(1)) BeginCharge();
+                if(charging && Input.GetMouseButtonUp(1)) ReleaseCharge(lastAimDirection);
+                return;
+            }
             if (TriggerPressedThisFrame())
             {
                 BeginCharge();
@@ -108,12 +132,23 @@ namespace Synaptrace.Combat
 
         public string GetSlotName(int slotIndex)
         {
-            return slotIndex == 0 && weapon != null ? WeaponCatalog.Core.DisplayName : "EMPTY";
+            return slotIndex == 0 && weapon != null ? Spec.DisplayName : "EMPTY";
+        }
+
+        public void RefillAtCheckpoint()
+        {
+            if (weapon == null) TryPickup(out _);
+            if (weapon == null) return;
+            weapon.Magazine = Spec.MagazineSize;
+            weapon.Reserve = Spec.MaxReserve;
+            CancelCharge();
+            CancelReload();
+            nextFireTime = 0f;
         }
 
         public bool TryPickup(out string message)
         {
-            WeaponSpec spec = WeaponCatalog.Core;
+            WeaponSpec spec = Spec;
 
             if (weapon != null)
             {
@@ -128,7 +163,7 @@ namespace Synaptrace.Combat
             weapon = new WeaponInstance(spec.MagazineSize, spec.PickupReserve);
             CancelReload();
             UpdateHeldWeaponVisual();
-            message = spec.DisplayName + " ACQUIRED  //  TAP: SCATTER  HOLD: BOLT";
+            message = spec.DisplayName + (loadout!=null ? " ACQUIRED  //  LMB: FIRE  RMB: CHARGE" : " ACQUIRED  //  TAP: SCATTER  HOLD: BOLT");
             return true;
         }
 
@@ -165,11 +200,11 @@ namespace Synaptrace.Combat
             float heldSeconds = Time.time - chargeStartedAt;
             charging = false;
 
-            if (IsChargedRelease(heldSeconds))
+            if (heldSeconds>=Spec.ChargeThresholdSeconds)
             {
                 float boltCharge = Mathf.InverseLerp(
-                    WeaponCatalog.Core.ChargeThresholdSeconds,
-                    WeaponCatalog.Core.FullChargeSeconds,
+                    Spec.ChargeThresholdSeconds,
+                    Spec.FullChargeSeconds,
                     heldSeconds);
                 return TryFireChargedBolt(direction, boltCharge);
             }
@@ -179,7 +214,7 @@ namespace Synaptrace.Combat
 
         public bool TryFire(Vector2 direction)
         {
-            WeaponSpec spec = WeaponCatalog.Core;
+            WeaponSpec spec = Spec;
 
             if (!TryConsumeShot(1, spec.QuickFireInterval))
             {
@@ -212,7 +247,7 @@ namespace Synaptrace.Combat
 
         public bool TryFireChargedBolt(Vector2 direction, float charge01 = 1f)
         {
-            WeaponSpec spec = WeaponCatalog.Core;
+            WeaponSpec spec = Spec;
             float resolvedCharge = Mathf.Clamp01(charge01);
 
             if (!TryConsumeShot(spec.BoltAmmoCost, BoltCooldownSeconds))
@@ -247,7 +282,7 @@ namespace Synaptrace.Combat
                 return false;
             }
 
-            WeaponSpec spec = WeaponCatalog.Core;
+            WeaponSpec spec = Spec;
 
             if (weapon.Magazine >= spec.MagazineSize)
             {
@@ -256,6 +291,8 @@ namespace Synaptrace.Combat
 
             CancelCharge();
             reloading = true;
+            reloadStartedAt=Time.time;
+            FindFirstObjectByType<Synaptrace.Telemetry.TelemetryTracker>()?.RecordReload();
             reloadCompleteTime = Time.time + spec.ReloadSeconds;
             return true;
         }
@@ -278,8 +315,10 @@ namespace Synaptrace.Combat
                 return false;
             }
 
-            weapon.Magazine -= ammoCost;
-            nextFireTime = Time.time + cooldownSeconds;
+            if(DeveloperSession.Instance?.InfiniteAmmo != true) weapon.Magazine -= ammoCost;
+            FindFirstObjectByType<Synaptrace.Telemetry.TelemetryTracker>()?.RecordShot();
+            float rate=loadout!=null && loadout.Spec.Role==OperatorRole.Strider && loadout.AbilityActive ? .6f : 1;
+            nextFireTime = Time.time + cooldownSeconds*rate;
             return true;
         }
 
@@ -294,7 +333,7 @@ namespace Synaptrace.Combat
             visualRecoilDistance = weaponKickDistance;
             recoilDuration = weaponKickDuration;
             recoilTimeRemaining = weaponKickDuration;
-            player?.ApplyWeaponRecoil(direction, impulse, movementLockSeconds);
+            player?.ApplyWeaponRecoil(direction, impulse,loadout!=null ? 0f : movementLockSeconds);
         }
 
         private bool CanAcceptCombatInput()
@@ -310,6 +349,7 @@ namespace Synaptrace.Combat
 
         private void UpdateAim()
         {
+            if(!CanAcceptCombatInput()) return;
             Camera camera = Camera.main;
 
             if (camera == null)
@@ -324,7 +364,10 @@ namespace Synaptrace.Combat
 
             if (requested.sqrMagnitude > 0.02f)
             {
-                lastAimDirection = requested.normalized;
+                float target=Mathf.Atan2(requested.y,requested.x)*Mathf.Rad2Deg;
+                float current=Mathf.Atan2(lastAimDirection.y,lastAimDirection.x)*Mathf.Rad2Deg;
+                float smoothed=Mathf.LerpAngle(current,target,1-Mathf.Exp(-32*Time.deltaTime));
+                lastAimDirection = new Vector2(Mathf.Cos(smoothed*Mathf.Deg2Rad),Mathf.Sin(smoothed*Mathf.Deg2Rad));
                 player?.FaceAimDirection(lastAimDirection.x);
             }
         }
@@ -336,7 +379,22 @@ namespace Synaptrace.Combat
             heldWeaponRenderer = visual.AddComponent<SpriteRenderer>();
             heldWeaponRenderer.sortingOrder = PlayerVisualFactory.PlayerSortingOrder - 1;
             TryBindWeaponMount();
+            if(loadout!=null)
+            {
+                gunBody=GunPart("Receiver",new Vector2(.15f,0),new Vector2(.49f,.17f),new Color(.18f,.24f,.32f),24);
+                barrel=GunPart("Barrel",new Vector2(.47f,.02f),new Vector2(.27f,.07f),new Color(.56f,.66f,.72f),24);
+                magazine=GunPart("Magazine",new Vector2(.12f,-.115f),new Vector2(.10f,.18f),new Color(.10f,.14f,.20f),23);
+                signal=GunPart("Energy rail",new Vector2(.18f,.067f),new Vector2(.27f,.024f),loadout.Spec.Color,25);
+                GunPart("Stock",new Vector2(-.17f,-.02f),new Vector2(.16f,.13f),new Color(.10f,.15f,.20f),23);
+            }
         }
+
+        private Transform GunPart(string name,Vector2 position,Vector2 size,Color color,int order)
+        {
+            var part=new GameObject(name);part.transform.SetParent(heldWeaponRenderer.transform,false);part.transform.localPosition=position;part.transform.localScale=new Vector3(size.x,size.y,1);
+            var sr=part.AddComponent<SpriteRenderer>();sr.sprite=OperatorShapes.Hex;sr.color=color;sr.sortingOrder=order;return part.transform;
+        }
+        public void UpdateVisualPose() => UpdateHeldWeaponVisual();
 
         private void UpdateHeldWeaponVisual()
         {
@@ -347,13 +405,14 @@ namespace Synaptrace.Combat
 
             TryBindWeaponMount();
             heldWeaponRenderer.enabled = weapon != null;
+            if(gunBody!=null) foreach(Transform part in heldWeaponRenderer.transform) part.gameObject.SetActive(weapon!=null);
 
             if (weapon == null)
             {
                 return;
             }
 
-            heldWeaponRenderer.sprite = PixelArtLibrary.GetCoreWeapon();
+            if(loadout==null) heldWeaponRenderer.sprite = PixelArtLibrary.GetCoreWeapon();
             heldWeaponRenderer.color = Color.Lerp(Color.white, WeaponCatalog.BoltColor, Charge01 * 0.42f);
             Vector2 direction = NormalizeDirection(lastAimDirection);
             float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
@@ -369,6 +428,19 @@ namespace Synaptrace.Combat
                 CoreWeaponVisualScale,
                 direction.x < 0f ? -CoreWeaponVisualScale : CoreWeaponVisualScale,
                 1f);
+            if(loadout!=null)
+            {
+                heldWeaponRenderer.enabled=false;
+                float reloadTilt=reloading ? Mathf.Sin(Reload01*Mathf.PI)*-35 : 0;
+                float kick=recoilDuration>0 ? Mathf.Clamp01(recoilTimeRemaining/recoilDuration) : 0;
+                visualAngle=angle+((direction.x<0) ? -1 : 1)*(reloadTilt+kick*6);
+                heldWeaponRenderer.transform.rotation=Quaternion.Euler(0,0,visualAngle);
+                heldWeaponRenderer.transform.localScale=new Vector3(1,direction.x<0 ? -1 : 1,1);
+                magazine.localPosition=new Vector3(.12f,-.115f-(reloading ? Mathf.Sin(Reload01*Mathf.PI)*.18f : 0),0);
+                float width=loadout.Spec.Role==OperatorRole.Vanguard ? .23f : loadout.Spec.Role==OperatorRole.Engineer ? .15f : .12f;
+                gunBody.localScale=new Vector3(.49f,width,1);
+                signal.GetComponent<SpriteRenderer>().color=Color.Lerp(loadout.Spec.Color,Color.white,Charge01);
+            }
         }
 
         private void ResolveHitscan(
@@ -400,7 +472,10 @@ namespace Synaptrace.Combat
 
                 if (health != null && damaged.Add(health))
                 {
+                    FindFirstObjectByType<Synaptrace.Telemetry.TelemetryTracker>()?.RecordHit();
+                    float before=health.CurrentHealth;
                     health.TakeDamage(damage, hit.point, direction);
+                    FindFirstObjectByType<Synaptrace.Telemetry.TelemetryTracker>()?.RecordDamageDealt(Mathf.Max(0,before-health.CurrentHealth));
                     tracerEnd = hit.point;
                     impacted = true;
                     penetrationsRemaining--;
@@ -528,7 +603,7 @@ namespace Synaptrace.Combat
                 return;
             }
 
-            WeaponSpec spec = WeaponCatalog.Core;
+            WeaponSpec spec = Spec;
             int needed = spec.MagazineSize - weapon.Magazine;
             int loaded = Mathf.Min(needed, weapon.Reserve);
             weapon.Magazine += loaded;

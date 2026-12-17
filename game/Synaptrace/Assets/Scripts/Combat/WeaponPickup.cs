@@ -87,6 +87,23 @@ namespace Synaptrace.Combat
             return true;
         }
 
+        public void UseSupplyCacheVisual()
+        {
+            var plate=visualRoot.Find("Weapon Sprite");
+            var renderer=plate.GetComponent<SpriteRenderer>();
+            renderer.sprite=Synaptrace.Player.OperatorShapes.Hex;
+            renderer.color=new Color(.31f,.42f,.5f);
+            plate.localScale=new Vector3(.57f,.38f,1);
+            for(int i=0;i<3;i++)
+            {
+                var cell=new GameObject("Charge cell "+i);cell.transform.SetParent(plate,false);
+                cell.transform.localPosition=new Vector3((i-1)*.25f,0,0);
+                cell.transform.localScale=new Vector3(.15f,.62f,1);
+                var sr=cell.AddComponent<SpriteRenderer>();sr.sprite=Synaptrace.Player.OperatorShapes.Hex;
+                sr.color=WeaponCatalog.SignalColor;sr.sortingOrder=18;
+            }
+        }
+
         private void OnTriggerEnter2D(Collider2D other)
         {
             TryCollect(other.GetComponentInParent<PlayerWeaponController>());
@@ -105,7 +122,7 @@ namespace Synaptrace.Combat
             visualStartPosition = Vector3.zero;
 
             SpriteRenderer glow = root.AddComponent<SpriteRenderer>();
-            glow.sprite = PixelArtLibrary.GetIndustrialTile(69);
+            glow.sprite = Synaptrace.World.WorldShapeLibrary.SoftGlow;
             Color signal = WeaponCatalog.SignalColor;
             glow.color = new Color(signal.r, signal.g, signal.b, 0.32f);
             glow.sortingOrder = 16;

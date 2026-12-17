@@ -16,7 +16,7 @@ namespace Synaptrace.Systems
             hazardCollider.isTrigger = true;
         }
 
-        private void OnTriggerEnter2D(Collider2D other)
+        private void OnTriggerStay2D(Collider2D other)
         {
             PlayerController player = other.GetComponentInParent<PlayerController>();
 
@@ -25,7 +25,7 @@ namespace Synaptrace.Systems
                 return;
             }
 
-            LevelManager.Instance.RegisterPlayerDeath(hazardName, countsAsHazardHit);
+            player.GetComponent<PlayerVitality>()?.TakeDamage(25,hazardName,countsAsHazardHit,Vector2.up);
         }
 
         public void Configure(string newHazardName, bool newCountsAsHazardHit)

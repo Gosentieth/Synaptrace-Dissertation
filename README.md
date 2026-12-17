@@ -1,44 +1,81 @@
-# Synaptrace
+# Synaptrace — The Severed City
 
-Synaptrace is my 4th year Computer Science dissertation project focused on designing and evaluating a 2D platformer game with reinforcement learning-driven adaptive gameplay.
+A Unity side-view exploration game and Computer Science dissertation project investigating reinforcement-learning-driven adaptive difficulty.
 
-## Planned Project Objective
+The default campaign connects **Transit Hub**, **Wreckage Basin**, **Sunken District**, **Neural Facility**, and **Signal Spire**. Restore four relays, uncover five memories, and defeat the three-phase Signal Warden to complete the transmission. Checkpoints, saved progression, regional fast travel, recoverable underground routes, and rooftop caches support exploration.
 
-The project investigates how adaptive AI systems can dynamically modify gameplay elements based on player behaviour and performance in order to improve player engagement and overall game experience.
+The campaign uses three original armored operators with continuously animated joints, mouse aiming, attached weapon grips, recoil and magazine reload motion. Layered architecture, atmospheric haze, distinct landmarks, CC0 tiles, and a synthesized soundtrack surround the side-view world. Rendering and physics are two dimensional.
 
-## Planned Core Features
+## Play
 
-- 2D platformer gameplay
-- Adaptive difficulty system
-- Reinforcement learning-driven gameplay adjustments
-- Telemetry collection for player behaviour analysis
-- Experimental evaluation of adaptive versus static gameplay
+- Windows executable: **Builds/Synaptrace/Synaptrace.exe**.
+- Packaged Windows release: **Builds/Synaptrace-Windows-1.1.0.zip**; extract the entire archive before playing.
+- Active Unity project: **game/Synaptrace**, Unity **6000.3.10f1**.
+- Default scene: **Assets/Scenes/OpenWorld.unity**.
+- Press **Enter** to begin or continue an existing save.
+- Default window: **1600 × 900**, resizable; interface scales from **1280 × 720**.
 
-## Planned Repository Structure
+| Input | Action |
+| --- | --- |
+| A / D or left / right arrows | Move |
+| Space, W, or up arrow | Jump / wall jump |
+| Shift | Phase dodge |
+| Mouse | Aim |
+| Hold left mouse | Primary fire |
+| Hold and release right mouse | Charged piercing bolt |
+| Q | Class ability |
+| R | Reload |
+| E | Restore relay, recover memory, use conduit, transmit |
+| M | Map and discovered-checkpoint travel |
+| J | Memory journal |
+| Escape | Pause / resume |
+| F5 | Return to checkpoint |
+| F3 | Toggle live diagnostics after enabling it in Settings → Developer tools |
 
-- `game/` Unity project
-- `ml/` reinforcement learning scripts, experiments, and model outputs
-- `docs/` dissertation notes, design documents, and diagrams
-- `data/` telemetry logs, test results, and evaluation data
-- `assets-external/` source art and external creative assets
-- `references/` academic references and supporting material
+Checkpoints restore health and ammunition; caches also respawn. Enemy attacks deal 14–26 base damage, with class armor applied afterward. Hits grant 0.85 seconds of protection from repeat damage; health regenerates at 8 HP/second after six seconds without damage. Corruption deals 25 base damage per protected interval and is not bypassed by phasing. Falling into the void still returns to the checkpoint.
 
-## Planned Technologies
+| Class | Health | Primary weapon | Q ability |
+| --- | ---: | --- | --- |
+| Vanguard | 150, 20% armor reduction | Breach cannon / spread fire | Bulwark: 70% additional damage reduction for 3 s |
+| Strider | 110 | Pulse carbine / rapid accurate fire | Overdrive: shorter firing intervals for 4 s |
+| Engineer | 125, 5% armor reduction | Arc rifle / piercing charged bolt | Field repair: restore 50 HP |
 
-- Unity
-- C#
-- Python
-- Git/GitHub
-- Aseprite
+Choose a class from the title or Settings, and switch near the active checkpoint. **Settings → Developer tools** contains performance, health, combat, movement and AI telemetry; event history; invulnerability, ammunition and enemy controls; slow motion; a practice target; and JSON/CSV export bundles. Testing overrides label the session and suspend adaptation/learning until a fresh journey session. The optional live overlay is off by default. See [the player guide](docs/playable-game-guide.md).
 
-## Current Unity Prototype
+## Machine learning
 
-An initial playable Unity prototype now exists under `game/Synaptrace`.
+The game implements **Q-learning** with 90 observation states and three actions: ease, hold, or raise enemy pressure. A reproducible Python trainer exports the policy consumed by Unity. The bundled policy was trained for **24,000 simulated episodes**, followed by **3,600 held-out simulated evaluation episodes**.
 
-- Main scene: `game/Synaptrace/Assets/Scenes/Main.unity`
-- Prototype documentation: `docs/unity-prototype-foundation.md`
-- Core gameplay scripts: `game/Synaptrace/Assets/Scripts`
+Bounded observation windows use deaths, hazard hits, combat exposure, weapon hits, defeated enemies, completed encounters, and new exploration cells. The policy can learn from actual gameplay and persist locally. It modifies enemy movement and attack timing within fixed limits, applying changes between attack sequences. It never moves platforms or changes the player's jump geometry.
 
-The current implementation is a clean base 2D platformer with movement, ground jumping, slow wall sliding, basic wall jumping, a Shift phase dodge, rushing enemies, hazards, restart flow, completion detection, debug HUD feedback, telemetry tracking, and placeholder adaptation structure. The visual direction combines an original signal-android protagonist, fractured high-contrast architecture, functional neon routing signals, and distorted red enemies. Two interchangeable 24-tile world themes give the prototype and Ruined Transit Hub distinct clean and decayed identities while preserving their authored collision geometry. The protagonist and four enemy archetypes use dedicated state-based sprite sheets. The larger first-level route includes onboarding jumps, stabilized raised-entry wall-jump shafts, optional upper routing, mixed hazards, enemy encounters, weapon pickups, and an elevated finish. Player movement remains prepared for future surface modifiers such as water, oil, wet walls, or sticky walls. It does not implement reinforcement learning yet.
+Three selectable conditions support experiments:
 
-Current controls: move with `A/D` or arrows, jump with `Space`, `W`, or Up, phase through enemies with either `Shift` key, and restart with `R` or the HUD button. Hazards remain lethal during a phase.
+- **Static:** fixed balanced enemy settings; no policy updates.
+- **Rule based:** explicit performance rules; no policy updates.
+- **Q-learning:** pretrained policy with optional local online updates.
+
+The simulator is a synthetic behavioral model, **not human-player evidence**. Evaluation shows reduced simulated deaths with trade-offs, including lower expert reward than the static baseline. Improved human engagement and universal superiority are not established. See [ML implementation](ml/README.md), [model card](ml/models/MODEL_CARD.md), and [evaluation report](ml/experiments/evaluation.md).
+
+## Build and validate
+
+Open the project in Unity and choose **Synaptrace → World → Build Complete Open World** to regenerate the launch scene. Choose **Synaptrace → Build → Windows Playable Game** to build. The original Main and RuinedTransitHub scenes remain available after OpenWorld in build settings.
+
+Unity Test Runner covers legacy combat/world checks, save recovery, campaign completion, adaptation isolation, and physical open-world traversal. The world menu also validates route supports and clearances.
+
+    python -m unittest discover -s ml/tests -p "test_*.py" -v
+    python ml/train.py
+    python ml/tests/run_csharp_tests.py
+
+For clean experiments or automated tests, launch with **-synaptrace-data <absolute-directory>** to isolate journey, telemetry, and learned policy files. Without that flag, data uses Unity's persistent data folder. See the [player and evaluation guide](docs/playable-game-guide.md) and [validation results](docs/validation-results.md).
+
+## Assets and structure
+
+The included Kenney Pixel Platformer Industrial Expansion is CC0, with 18 × 18 source tiles. [Asset credits](game/Synaptrace/Assets/Art/External/KenneyPixelIndustrial/CREDITS.md) retain provenance. The current operators and weapons use original code-generated armor shapes. Earlier ARIA artwork is preserved with [redesign prompts and provenance](assets-external/aria-silver-generation.md) and [earlier design](assets-external/aria-generation.md).
+
+- **game/Synaptrace/** — active Unity project, editors, and tests.
+- **ml/** — training, shared policy contract, model, and evaluation.
+- **docs/** — current guide and historical dissertation notes.
+- **assets-external/** — art provenance.
+- **Builds/** — local executable, screenshots, and test outputs, ignored by Git.
+
+**game/Synaptrace2.0** is a separate older project and is not the active build target. Historical prototype documents describe earlier milestones; this README and the playable-game guide describe the current implementation.

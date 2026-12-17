@@ -77,6 +77,7 @@ namespace Synaptrace.Combat
         private void Die(Vector2 direction)
         {
             IsDead = true;
+            FindFirstObjectByType<Synaptrace.Telemetry.TelemetryTracker>()?.RecordEnemyDefeat();
             PixelCombatFx.EmitEnemyDeath(transform.position);
             RushEnemyController controller = GetComponent<RushEnemyController>();
 

@@ -66,6 +66,17 @@ namespace Synaptrace.Enemies
         private int groundMask;
         private int activeAnimationFrame;
         private MotionState state = MotionState.Patrol;
+        private float basePatrolSpeed;
+        private float baseRunSpeed;
+        private float baseDashSpeed;
+        private float baseAlertDuration;
+        private float baseWindupDuration;
+        private float baseRecoveryDuration;
+        private float requestedMovementMultiplier = 1f;
+        private float requestedTimingMultiplier = 1f;
+
+        public float AdaptiveMovementMultiplier { get; private set; } = 1f;
+        public float AdaptiveTimingMultiplier { get; private set; } = 1f;
 
         public EnemyArchetype Archetype => archetype;
         public MotionState CurrentMotionState => state;
@@ -78,6 +89,7 @@ namespace Synaptrace.Enemies
             InitializeComponents();
             patrolCenterX = transform.position.x;
             fixedY = transform.position.y;
+            CaptureAdaptiveBaseline();
         }
 
         private void Start()
@@ -98,6 +110,7 @@ namespace Synaptrace.Enemies
 
         private void FixedUpdate()
         {
+            if(DeveloperSession.Instance?.FreezeEnemies==true) { body.linearVelocity=Vector2.zero;return; }
             if (isKilled)
             {
                 return;
@@ -153,6 +166,8 @@ namespace Synaptrace.Enemies
             archetype = newArchetype;
             patrolCenterX = transform.position.x;
             ApplyArchetypeProfile();
+            CaptureAdaptiveBaseline();
+            ApplyAdaptiveSettings();
             ConfigureVisualLayout();
             SnapToGround(transform.position.x);
         }
@@ -165,6 +180,38 @@ namespace Synaptrace.Enemies
             {
                 body.linearVelocity = Vector2.zero;
             }
+        }
+
+        /// <summary>Bounded, idempotent combat pacing; takes effect between attack sequences.</summary>
+        public void SetAdaptiveDifficulty(float movementMultiplier, float timingMultiplier)
+        {
+            if (float.IsNaN(movementMultiplier) || float.IsInfinity(movementMultiplier)
+                || float.IsNaN(timingMultiplier) || float.IsInfinity(timingMultiplier)) return;
+            requestedMovementMultiplier = Mathf.Clamp(movementMultiplier, 0.75f, 1.15f);
+            requestedTimingMultiplier = Mathf.Clamp(timingMultiplier, 0.88f, 1.45f);
+            if (state == MotionState.Patrol) ApplyAdaptiveSettings();
+        }
+
+        private void CaptureAdaptiveBaseline()
+        {
+            basePatrolSpeed = patrolSpeed;
+            baseRunSpeed = runSpeed;
+            baseDashSpeed = dashSpeed;
+            baseAlertDuration = alertDuration;
+            baseWindupDuration = attackWindupDuration;
+            baseRecoveryDuration = recoveryDuration;
+        }
+
+        private void ApplyAdaptiveSettings()
+        {
+            AdaptiveMovementMultiplier = requestedMovementMultiplier;
+            AdaptiveTimingMultiplier = requestedTimingMultiplier;
+            patrolSpeed = basePatrolSpeed * AdaptiveMovementMultiplier;
+            runSpeed = baseRunSpeed * AdaptiveMovementMultiplier;
+            dashSpeed = baseDashSpeed * AdaptiveMovementMultiplier;
+            alertDuration = baseAlertDuration * AdaptiveTimingMultiplier;
+            attackWindupDuration = baseWindupDuration * AdaptiveTimingMultiplier;
+            recoveryDuration = baseRecoveryDuration * AdaptiveTimingMultiplier;
         }
 
         private void InitializeComponents()
@@ -326,6 +373,7 @@ namespace Synaptrace.Enemies
 
         private void EnterState(MotionState requestedState, float duration)
         {
+            if (requestedState == MotionState.Patrol) ApplyAdaptiveSettings();
             state = requestedState;
             stateTimer = Mathf.Max(0f, duration);
 
@@ -476,7 +524,7 @@ namespace Synaptrace.Enemies
 
             if (IsPlayerInsideAttackRange(attackRange) && LevelManager.Instance != null)
             {
-                LevelManager.Instance.RegisterPlayerDeath(enemyName + " attack", false);
+                player.GetComponent<PlayerVitality>()?.TakeDamage(heavy ? 26 : ranged ? 16 : 20,enemyName+" attack",false,direction);
             }
         }
 
@@ -510,6 +558,7 @@ namespace Synaptrace.Enemies
 
         private void OnTriggerEnter2D(Collider2D other)
         {
+            if(DeveloperSession.Instance?.FreezeEnemies==true) return;
             if (isKilled)
             {
                 return;
@@ -530,7 +579,7 @@ namespace Synaptrace.Enemies
 
             if (LevelManager.Instance != null)
             {
-                LevelManager.Instance.RegisterPlayerDeath(enemyName, false);
+                contactedPlayer.GetComponent<PlayerVitality>()?.TakeDamage(14,enemyName+" contact",false,contactedPlayer.transform.position-transform.position);
             }
         }
 

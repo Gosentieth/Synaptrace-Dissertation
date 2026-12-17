@@ -1,0 +1,13 @@
+# ARIA character provenance
+
+Original adult android heroine created for Synaptrace using the built-in image-generation tool on 8 September 2026. The game uses the original generated alpha without background replacement. This is a prerendered 2.5D sprite atlas, not a rigged 3D model. The previous protagonist assets remain available for the legacy levels.
+
+Runtime asset: `game/Synaptrace/Assets/Resources/Synaptrace/Characters/aria-android-atlas.png`.
+
+Delivered source dimensions: 1774 × 887 pixels, RGBA with transparent background. The requested dimensions below are part of the generation prompt; the native returned image is preserved.
+
+The eight poses support idle, running, ascent, falling, wall slide, and phase dash. Run playback reuses three poses; this is not a motion-captured animation.
+
+## Generation prompt
+
+Use case: stylized-concept. Asset type: production Unity 2.5D side-scrolling game animation sprite atlas with TRUE TRANSPARENT alpha background. Create an original adult woman android adventurer, age around 30, visibly curvy voluptuous athletic body with broad hips, full chest and strong thighs, wearing fully covering practical ivory ceramic and dark graphite sci-fi armor that follows her feminine silhouette, sturdy boots, cyan luminous visor/eyes and teal circuit inlays, short dark teal swept-back hair. Not sexual, no nudity, no revealing gaps, no heels. Style polished high-quality 3D prerendered game character, physically modeled rounded volumes, soft studio keylight and cyan edge lights, smooth clean edges, readable full-body silhouette at small size. This sheet must be an exact 4 COLUMN by 2 ROW uniform grid, 8 separate frames. All views strictly side-on/profile facing RIGHT, fixed orthographic camera, consistent scale, same character identical outfit, each completely inside its own cell with generous transparent padding, no props outside cells, no ground, no text, no grid lines, no shadows on background. Canvas 2048x1024 landscape; each cell 512x512. Body from top of hair to boot soles about 420px, boot sole baseline at y=468 of each cell. Frame order left-to-right top-to-bottom: 0 idle upright ready arms bent; 1 running right left leg forward right leg back; 2 running right right leg forward left leg back; 3 running right passing pose; 4 jump ascent with one knee raised; 5 falling pose legs downward arms balancing; 6 wall slide facing right with palms pressed towards right; 7 low forward dash leaning horizontally but whole body within cell. No weapons. This is actual game sprite art, not a concept sheet presentation. Maintain absolute consistency of face and proportions across all 8 frames. Every empty pixel must be transparent, not white or a checkerboard.

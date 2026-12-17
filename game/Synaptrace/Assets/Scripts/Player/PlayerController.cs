@@ -1,4 +1,5 @@
 using Synaptrace.Adaptation;
+using Synaptrace.Combat;
 using Synaptrace.Core;
 using Synaptrace.Systems;
 using Synaptrace.Telemetry;
@@ -14,6 +15,8 @@ namespace Synaptrace.Player
         [SerializeField] private float moveSpeed = 9f;
         [SerializeField] private float jumpImpulse = 13f;
         [SerializeField] private float maxFallSpeed = -18f;
+        [SerializeField] private float coyoteSeconds = .12f;
+        [SerializeField] private float jumpBufferSeconds = .14f;
 
         [Header("Ground Check")]
         [SerializeField] private LayerMask groundLayers = 1 << 6;
@@ -50,6 +53,8 @@ namespace Synaptrace.Player
         private bool jumpRequested;
         private bool phaseRequested;
         private bool isTouchingWall;
+        private float coyoteRemaining;
+        private float jumpBufferRemaining;
 
         public bool IsGrounded { get; private set; }
         public bool IsWallSliding { get; private set; }
@@ -59,13 +64,16 @@ namespace Synaptrace.Player
         public float FacingDirection { get; private set; } = 1f;
         public Vector2 CurrentVelocity => body != null ? body.linearVelocity : Vector2.zero;
         public float LastWeaponRecoilImpulse { get; private set; }
+        public float PhaseReady01 => 1f - Mathf.Clamp01(phaseCooldownRemaining / Mathf.Max(.01f, phaseCooldown));
 
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<Collider2D>();
+            body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             baseMoveSpeed = moveSpeed;
             baseJumpImpulse = jumpImpulse;
+            if (GetComponent<PlayerVitality>() == null) gameObject.AddComponent<PlayerVitality>();
             bodyCollider.sharedMaterial = CreateNoFrictionMaterial("Synaptrace Player Contact");
 
             if (groundLayers.value == 0)
@@ -101,6 +109,7 @@ namespace Synaptrace.Player
         private void FixedUpdate()
         {
             IsGrounded = CheckGrounded();
+            coyoteRemaining = IsGrounded && body.linearVelocity.y <= .1f ? coyoteSeconds : Mathf.Max(0f, coyoteRemaining - Time.fixedDeltaTime);
             UpdateWallState();
             ProcessPhaseRequest();
 
@@ -126,12 +135,24 @@ namespace Synaptrace.Player
             telemetryTracker = tracker;
         }
 
+        public void ConfigureOperator(float speed,float cooldown)
+        { baseMoveSpeed=moveSpeed=speed; phaseCooldown=cooldown; }
+
+        public void ApplyDamageImpulse(Vector2 direction)
+        {
+            if (body != null) body.linearVelocity += new Vector2(direction.x*2.5f,1.5f);
+        }
+
         public void SetControlsEnabled(bool enabled)
         {
             controlsEnabled = enabled;
 
             if (!enabled && body != null)
             {
+                moveInput = 0f;
+                jumpRequested = false;
+                jumpBufferRemaining = 0f;
+                coyoteRemaining = 0f;
                 phaseTimeRemaining = 0f;
                 phaseRequested = false;
                 weaponRecoilControlTimer = 0f;
@@ -149,10 +170,14 @@ namespace Synaptrace.Player
             Vector2 direction = aimDirection.sqrMagnitude > 0.001f
                 ? aimDirection.normalized
                 : new Vector2(FacingDirection, 0f);
-            phaseTimeRemaining = 0f;
-            phaseRequested = false;
+            if (controlLockSeconds > 0f)
+            {
+                phaseTimeRemaining = 0f;
+                phaseRequested = false;
+            }
             weaponRecoilControlTimer = Mathf.Max(weaponRecoilControlTimer, controlLockSeconds);
             LastWeaponRecoilImpulse = impulse;
+            if (IsPhasing && controlLockSeconds <= 0f) return;
             body.linearVelocity += -direction * impulse;
         }
 
@@ -174,6 +199,8 @@ namespace Synaptrace.Player
             body.angularVelocity = 0f;
             moveInput = 0f;
             jumpRequested = false;
+            coyoteRemaining = 0f;
+            jumpBufferRemaining = 0f;
             phaseRequested = false;
             wallJumpControlTimer = 0f;
             weaponRecoilControlTimer = 0f;
@@ -187,6 +214,8 @@ namespace Synaptrace.Player
             isTouchingWall = false;
             IsWallSliding = false;
             LastWeaponRecoilImpulse = 0f;
+            GetComponent<PlayerVitality>()?.Restore();
+            GetComponent<OperatorLoadout>()?.ResetAbility();
             SetControlsEnabled(true);
         }
 
@@ -231,7 +260,7 @@ namespace Synaptrace.Player
 
             moveInput = Mathf.Clamp(keyboardInput, -1f, 1f);
 
-            if (Mathf.Abs(moveInput) > 0.1f)
+            if (Mathf.Abs(moveInput) > 0.1f && GetComponent<PlayerWeaponController>() == null)
             {
                 FacingDirection = Mathf.Sign(moveInput);
             }
@@ -242,6 +271,7 @@ namespace Synaptrace.Player
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
             {
                 jumpRequested = true;
+                jumpBufferRemaining = jumpBufferSeconds;
             }
         }
 
@@ -269,24 +299,29 @@ namespace Synaptrace.Player
             }
 
             Vector2 velocity = body.linearVelocity;
-            velocity.x = moveInput * moveSpeed * GetMovementControlMultiplier();
+            float target=moveInput*moveSpeed*GetMovementControlMultiplier();
+            float acceleration=IsGrounded ? (Mathf.Abs(moveInput)<.1f ? 100f : 78f) : 52f;
+            velocity.x = Mathf.MoveTowards(velocity.x,target,acceleration*Time.fixedDeltaTime);
             body.linearVelocity = velocity;
         }
 
         private void ApplyJump()
         {
-            if (!jumpRequested)
+            if (!controlsEnabled || (!jumpRequested && jumpBufferRemaining <= 0f))
             {
                 return;
             }
 
-            if (IsGrounded)
+            if ((IsGrounded && body.linearVelocity.y <= .1f) || coyoteRemaining > 0f)
             {
                 PerformGroundJump();
+                coyoteRemaining = 0f;
+                jumpBufferRemaining = 0f;
             }
             else if (IsWallSliding || isTouchingWall)
             {
                 PerformWallJump();
+                jumpBufferRemaining = 0f;
             }
 
             jumpRequested = false;
@@ -383,6 +418,7 @@ namespace Synaptrace.Player
 
         private void UpdateTimers()
         {
+            jumpBufferRemaining = Mathf.Max(0f, jumpBufferRemaining - Time.fixedDeltaTime);
             if (wallJumpControlTimer > 0f)
             {
                 wallJumpControlTimer = Mathf.Max(0f, wallJumpControlTimer - Time.fixedDeltaTime);

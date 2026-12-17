@@ -14,7 +14,10 @@ namespace Synaptrace.PlayMode.Tests
         [UnityTest]
         public IEnumerator FullCampaignMovesFromTitleThroughBothPlayableLevelsToResults()
         {
-            yield return SceneManager.LoadSceneAsync(0, LoadSceneMode.Single);
+            var previousFlow = FindOne(GetLoadedType("Synaptrace.Core.GameFlowController")) as Component;
+            if (previousFlow != null) UnityEngine.Object.Destroy(previousFlow.gameObject);
+            yield return null;
+            yield return SceneManager.LoadSceneAsync("Main", LoadSceneMode.Single);
             yield return null;
 
             Type flowType = GetLoadedType("Synaptrace.Core.GameFlowController");
@@ -35,7 +38,7 @@ namespace Synaptrace.PlayMode.Tests
             Invoke(flow, "StartCampaign");
             yield return null;
 
-            Assert.That(SceneManager.GetActiveScene().buildIndex, Is.EqualTo(0));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Main"));
             Assert.That(StateName(flow), Is.EqualTo("Playing"));
             Assert.That(Time.timeScale, Is.EqualTo(1f));
 
@@ -44,11 +47,11 @@ namespace Synaptrace.PlayMode.Tests
             Invoke(firstLevelManager, "CompleteLevel");
 
             Assert.That(StateName(flow), Is.EqualTo("LevelComplete"));
-            yield return WaitForScene(1, 5f);
+            yield return WaitForScene(2, 5f);
             yield return null;
 
             flow = InvokeStatic(flowType, "EnsureExists");
-            Assert.That(SceneManager.GetActiveScene().buildIndex, Is.EqualTo(1));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("RuinedTransitHub"));
             Assert.That(StateName(flow), Is.EqualTo("Playing"));
             Assert.That(FindAll(playerType), Has.Length.EqualTo(1));
             Assert.That(FindAll(hudType), Has.Length.EqualTo(1));
@@ -67,7 +70,7 @@ namespace Synaptrace.PlayMode.Tests
             Invoke(secondLevelManager, "CompleteLevel");
             yield return null;
 
-            Assert.That(SceneManager.GetActiveScene().buildIndex, Is.EqualTo(1));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("RuinedTransitHub"));
             Assert.That(StateName(flow), Is.EqualTo("CampaignComplete"));
             Assert.That((int)GetProperty(flow, "CompletedLevelCount"), Is.EqualTo(2));
             Assert.That(Time.timeScale, Is.EqualTo(0f));

@@ -133,5 +133,10 @@ namespace Synaptrace.Core
                 prototypeHUD = FindFirstObjectByType<PrototypeHUD>();
             }
         }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
     }
 }

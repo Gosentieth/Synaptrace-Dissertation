@@ -34,6 +34,7 @@ namespace Synaptrace.Core
             }
 
             Instance = this;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "OpenWorld") levelId = "SeveredCity-OpenWorld";
             GameFlowController.EnsureExists();
         }
 
@@ -58,6 +59,7 @@ namespace Synaptrace.Core
             }
 
             MovePlayerToSpawn();
+            Synaptrace.World.OpenWorldProgression.Instance?.OnPlayerRespawn();
             levelActive = true;
             levelCompleted = false;
             GameFlowController.EnsureExists().ApplyControlsToCurrentPlayer();
@@ -112,6 +114,8 @@ namespace Synaptrace.Core
             }
 
             MovePlayerToSpawn();
+            Synaptrace.World.OpenWorldProgression.Instance?.OnPlayerRespawn();
+            difficultyManager?.NotifyRelocation();
             levelActive = true;
             levelCompleted = false;
 
@@ -130,6 +134,7 @@ namespace Synaptrace.Core
                 return;
             }
 
+            difficultyManager?.CompleteEpisode();
             levelActive = false;
             levelCompleted = true;
 
@@ -206,6 +211,11 @@ namespace Synaptrace.Core
             {
                 playerSpawnPoint = FindFirstObjectByType<PlayerSpawnPoint>();
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
         }
     }
 }

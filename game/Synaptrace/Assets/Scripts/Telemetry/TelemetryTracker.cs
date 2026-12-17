@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace Synaptrace.Telemetry
@@ -13,6 +14,12 @@ namespace Synaptrace.Telemetry
         public int jumpCount;
         public int dodgeCount;
         public int hazardHitCount;
+        public int enemyDefeatCount;
+        public int damageTakenCount;
+        public int shotCount;
+        public int hitCount;
+        public int successfulShotCount, reloadCount, abilityCount;
+        public float damageTaken, damageDealt;
         public float completionTime;
         public float elapsedTime;
         public bool completed;
@@ -40,20 +47,40 @@ namespace Synaptrace.Telemetry
     [Serializable]
     public sealed class ExperimentTelemetrySnapshot
     {
+        public string sessionId;
+        public string exportedUtc;
+        public string gameVersion;
         public LevelTelemetrySnapshot level;
         public List<EncounterAttemptSnapshot> encounters;
+        public List<TelemetryEvent> events;
+        public string operatorClass;
+        public bool developerModified;
     }
+
+    [Serializable] public sealed class TelemetryEvent { public float time; public string utc,kind,detail; }
 
     public sealed class TelemetryTracker : MonoBehaviour
     {
         private string currentLevelId = "Prototype-01";
-        private float levelStartTime;
         private float completionTime;
         private int deathCount;
         private int retryCount;
         private int jumpCount;
         private int dodgeCount;
         private int hazardHitCount;
+        private int enemyDefeatCount;
+        private int damageTakenCount;
+        private int shotCount;
+        private int hitCount;
+        private int successfulShotCount,reloadCount,abilityCount;
+        private float damageTaken,damageDealt,activeSeconds;
+        private bool shotHasHit;
+        private readonly List<TelemetryEvent> events=new List<TelemetryEvent>();
+        public IReadOnlyList<TelemetryEvent> Events=>events;
+        public string SessionId=>sessionId;
+        private string sessionId;
+        private float nextExport;
+        public string LastExportPath { get; private set; } = "";
         private bool running;
         private bool completed;
         private string lastEvent = "Waiting to start";
@@ -65,19 +92,27 @@ namespace Synaptrace.Telemetry
 
         public void BeginLevel(string levelId)
         {
+            if (!string.IsNullOrEmpty(sessionId)) ExportSession();
+            sessionId = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0,8);
             currentLevelId = string.IsNullOrWhiteSpace(levelId) ? "UnnamedLevel" : levelId;
-            levelStartTime = Time.time;
             completionTime = 0f;
             deathCount = 0;
             retryCount = 0;
             jumpCount = 0;
             dodgeCount = 0;
             hazardHitCount = 0;
+            enemyDefeatCount = 0;
+            damageTakenCount = 0;
+            shotCount = 0;
+            hitCount = 0;
+            successfulShotCount=reloadCount=abilityCount=0;damageTaken=damageDealt=activeSeconds=0;shotHasHit=false;events.Clear();
+            nextExport = Time.unscaledTime + 30f;
             running = true;
             completed = false;
             lastEvent = "Level started";
             encounterAttempts.Clear();
             activeEncounter = null;
+            RecordEvent("session", "Level started: " + currentLevelId);
         }
 
         public void RecordJump()
@@ -89,7 +124,7 @@ namespace Synaptrace.Telemetry
 
             jumpCount++;
             if (activeEncounter != null) activeEncounter.jumps++;
-            lastEvent = "Jump";
+            RecordEvent("jump", "Jump");
         }
 
         public void RecordHazardHit(string sourceName)
@@ -113,7 +148,7 @@ namespace Synaptrace.Telemetry
 
             dodgeCount++;
             if (activeEncounter != null) activeEncounter.dodges++;
-            lastEvent = "Phase dodge";
+            RecordEvent("phase", "Phase dodge");
         }
 
         public void RecordDeath(string sourceName)
@@ -126,6 +161,7 @@ namespace Synaptrace.Telemetry
             deathCount++;
             if (activeEncounter != null) activeEncounter.deaths++;
             lastEvent = "Death: " + sourceName;
+            RecordEvent("death",sourceName);
         }
 
         public void RecordRetry(string reason)
@@ -141,7 +177,7 @@ namespace Synaptrace.Telemetry
                 activeEncounter.retries++;
                 AbandonActiveEncounter();
             }
-            lastEvent = "Retry: " + reason;
+            RecordEvent("retry", reason);
         }
 
         public void RecordCompletion()
@@ -151,10 +187,27 @@ namespace Synaptrace.Telemetry
                 return;
             }
 
-            completionTime = Time.time - levelStartTime;
+            completionTime = activeSeconds;
+            if (activeEncounter != null) CompleteEncounter(activeEncounter.encounterId);
             completed = true;
             running = false;
-            lastEvent = "Level completed";
+            RecordEvent("completion", "Level completed");
+            ExportSession();
+        }
+
+        public void RecordEnemyDefeat() { if (running && !completed) { enemyDefeatCount++;RecordEvent("defeat", "Enemy defeated"); } }
+        public void RecordShot() { if (running && !completed) { shotCount++; shotHasHit=false; } }
+        public void RecordHit() { if (running && !completed) { hitCount++; if(!shotHasHit) { successfulShotCount++;shotHasHit=true; } } }
+        public void RecordDamageDealt(float value) { if(running && !completed) damageDealt+=Mathf.Max(0,value); }
+        public void RecordDamage(float value,string source,bool hazard)
+        { if(!running || completed) return; damageTakenCount++;damageTaken+=value;if(hazard) RecordHazardHit(source);RecordEvent("damage",source+" / "+value.ToString("F1")); }
+        public void RecordReload() { if(running && !completed) { reloadCount++;RecordEvent("reload","Weapon reload"); } }
+        public void RecordAbility(string name) { if(running && !completed) { abilityCount++;RecordEvent("ability",name); } }
+        public void RecordEvent(string kind,string detail)
+        {
+            if(events.Count>=2000) events.RemoveAt(0);
+            events.Add(new TelemetryEvent { time=activeSeconds,utc=DateTime.UtcNow.ToString("O"),kind=kind,detail=detail });
+            lastEvent=kind+": "+detail;
         }
 
         public LevelTelemetrySnapshot CreateSnapshot()
@@ -167,6 +220,11 @@ namespace Synaptrace.Telemetry
                 jumpCount = jumpCount,
                 dodgeCount = dodgeCount,
                 hazardHitCount = hazardHitCount,
+                enemyDefeatCount = enemyDefeatCount,
+                damageTakenCount = damageTakenCount,
+                shotCount = shotCount,
+                hitCount = hitCount,
+                successfulShotCount=successfulShotCount,reloadCount=reloadCount,abilityCount=abilityCount,damageTaken=damageTaken,damageDealt=damageDealt,
                 completionTime = completionTime,
                 elapsedTime = GetElapsedTime(),
                 completed = completed,
@@ -185,8 +243,13 @@ namespace Synaptrace.Telemetry
         {
             return JsonUtility.ToJson(new ExperimentTelemetrySnapshot
             {
+                sessionId = sessionId,
+                exportedUtc = DateTime.UtcNow.ToString("O"),
+                gameVersion = Application.version,
                 level = CreateSnapshot(),
-                encounters = new List<EncounterAttemptSnapshot>(encounterAttempts)
+                encounters = new List<EncounterAttemptSnapshot>(encounterAttempts),
+                events=new List<TelemetryEvent>(events),operatorClass=FindFirstObjectByType<Synaptrace.Player.OperatorLoadout>()?.Spec.Name,
+                developerModified=Synaptrace.Core.DeveloperSession.Instance?.Modified==true
             }, true);
         }
 
@@ -205,25 +268,26 @@ namespace Synaptrace.Telemetry
                 difficultyCondition = string.IsNullOrWhiteSpace(difficultyCondition) ? "static" : difficultyCondition,
                 attemptNumber = attempt
             };
-            encounterStartTime = Time.time;
+            encounterStartTime = activeSeconds;
             encounterAttempts.Add(activeEncounter);
-            lastEvent = "Encounter started: " + encounterId;
+            RecordEvent("encounter", "Started: " + encounterId);
         }
 
         public void CompleteEncounter(string encounterId)
         {
             if (activeEncounter == null || activeEncounter.encounterId != encounterId) return;
-            activeEncounter.elapsedTime = Time.time - encounterStartTime;
+            activeEncounter.elapsedTime = activeSeconds - encounterStartTime;
             activeEncounter.completed = true;
             activeEncounter = null;
-            lastEvent = "Encounter completed: " + encounterId;
+            RecordEvent("encounter", "Completed: " + encounterId);
         }
 
         private void AbandonActiveEncounter()
         {
             if (activeEncounter == null) return;
-            activeEncounter.elapsedTime = Time.time - encounterStartTime;
+            activeEncounter.elapsedTime = activeSeconds - encounterStartTime;
             activeEncounter.abandoned = true;
+            RecordEvent("encounter", "Abandoned: " + activeEncounter.encounterId);
             activeEncounter = null;
         }
 
@@ -239,7 +303,31 @@ namespace Synaptrace.Telemetry
                 return 0f;
             }
 
-            return Time.time - levelStartTime;
+            return activeSeconds;
         }
+
+        public string ExportSession()
+        {
+            if (string.IsNullOrEmpty(sessionId)) return LastExportPath;
+            try
+            {
+                string directory = Path.Combine(Synaptrace.Core.GameDataPath.Root,"telemetry");
+                Directory.CreateDirectory(directory);
+                LastExportPath = Path.Combine(directory, sessionId + ".json");
+                File.WriteAllText(LastExportPath, ToExperimentJson());
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            { Debug.LogWarning("[Synaptrace] Telemetry export failed: " + e.Message); }
+            return LastExportPath;
+        }
+
+        private void Update()
+        {
+            if(running && !completed && Synaptrace.Core.GameFlowController.Instance?.IsGameplayActive==true) activeSeconds+=Time.deltaTime;
+            if (activeEncounter != null) activeEncounter.elapsedTime = activeSeconds - encounterStartTime;
+            if (running && Time.unscaledTime >= nextExport) { ExportSession(); nextExport = Time.unscaledTime + 30f; }
+        }
+        private void OnApplicationQuit() { AbandonActiveEncounter(); ExportSession(); }
+        private void OnDestroy() { AbandonActiveEncounter(); ExportSession(); }
     }
 }

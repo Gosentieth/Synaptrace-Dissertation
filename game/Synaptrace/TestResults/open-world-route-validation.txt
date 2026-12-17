@@ -1,0 +1,7 @@
+PASS
+5 connected regions / 400 world units
+107 collision-matched terrain rectangles
+All checkpoint, relay and archive positions have full player-width support.
+All mandatory relay staircases use <= 1.5-unit rises and <= 2-unit gaps.
+Four service tunnels have two independent return lifts each.
+Arena approach uses <= 1.5-unit rises; floor and both overhead cover decks validated.

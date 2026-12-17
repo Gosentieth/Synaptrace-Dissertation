@@ -1,5 +1,6 @@
 using System.Collections;
 using Synaptrace.Player;
+using Synaptrace.World;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -32,27 +33,30 @@ namespace Synaptrace.Core
         private float lastLevelCompletionTime;
         private string currentLevelId = string.Empty;
         private string failureSource = string.Empty;
+        private int pendingJourney;
+        public bool IsOpenWorld => SceneManager.GetActiveScene().name == "OpenWorld";
 
         public FlowState State { get; private set; }
-        public int CurrentLevelNumber => Mathf.Clamp(SceneManager.GetActiveScene().buildIndex + 1, 1, TotalLevelCount);
-        public int TotalLevelCount => CampaignLevelCount;
+        public int CurrentLevelNumber => IsOpenWorld ? Mathf.Max(1,System.Array.FindIndex(OpenWorldBootstrapper.Regions, r => r.Id == OpenWorldProgression.Instance?.CurrentRegionId) + 1) : SceneManager.GetActiveScene().name == "Main" ? 1 : 2;
+        public int TotalLevelCount => IsOpenWorld ? 5 : CampaignLevelCount;
         public int CompletedLevelCount => completedLevelCount;
         public float CampaignElapsedTime => State == FlowState.CampaignComplete ? finalCampaignTime : campaignElapsedTime;
         public float LastLevelCompletionTime => lastLevelCompletionTime;
         public string CurrentLevelId => currentLevelId;
         public string FailureSource => failureSource;
         public bool IsGameplayActive => State == FlowState.Playing;
-        public bool HasNextLevel => SceneManager.GetActiveScene().buildIndex + 1 < CampaignLevelCount;
+        public bool HasNextLevel => !IsOpenWorld && SceneManager.GetActiveScene().name == "Main";
 
         public string CurrentLevelName
         {
             get
             {
-                switch (SceneManager.GetActiveScene().buildIndex)
+                if (IsOpenWorld) return OpenWorldProgression.Instance != null ? OpenWorldProgression.Instance.CurrentRegionName : "Ruined Transit Hub";
+                switch (SceneManager.GetActiveScene().name)
                 {
-                    case 0:
+                    case "Main":
                         return "Simulation Approach";
-                    case 1:
+                    case "RuinedTransitHub":
                         return "Ruined Transit Hub";
                     default:
                         return SceneManager.GetActiveScene().name;
@@ -64,7 +68,8 @@ namespace Synaptrace.Core
         {
             get
             {
-                return SceneManager.GetActiveScene().buildIndex == 0
+                if (IsOpenWorld && OpenWorldProgression.Instance != null) return OpenWorldProgression.Instance.Objective;
+                return SceneManager.GetActiveScene().name == "Main"
                     ? "Reach the elevated data gate."
                     : "Cross the hub and secure the Wreckage Basin exit.";
             }
@@ -136,10 +141,11 @@ namespace Synaptrace.Core
                 }
             }
 
-            if (State == FlowState.Title
+            if (State == FlowState.Title && !Synaptrace.UI.PrototypeHUD.IsTitleOverlayOpen
                 && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
             {
-                StartCampaign();
+                if (IsOpenWorld && OpenWorldProgression.HasSave) ContinueCampaign();
+                else StartCampaign();
             }
         }
 
@@ -154,9 +160,17 @@ namespace Synaptrace.Core
             failureSource = string.Empty;
             Time.timeScale = 1f;
 
-            if (SceneManager.GetActiveScene().buildIndex != 0)
+            if (IsOpenWorld)
             {
-                SceneManager.LoadScene(0, LoadSceneMode.Single);
+                pendingJourney = 1;
+                State = FlowState.Playing;
+                SceneManager.LoadScene("OpenWorld", LoadSceneMode.Single);
+                return;
+            }
+
+            if (SceneManager.GetActiveScene().name != "Main")
+            {
+                SceneManager.LoadScene("Main", LoadSceneMode.Single);
                 return;
             }
 
@@ -168,6 +182,19 @@ namespace Synaptrace.Core
             }
 
             ApplyControlsToCurrentPlayer();
+        }
+
+        public void ContinueCampaign()
+        {
+            StopTransition();
+            campaignStarted = true;
+            completedLevelCount = 0;
+            campaignElapsedTime = 0f;
+            finalCampaignTime = 0f;
+            pendingJourney = 2;
+            State = FlowState.Playing;
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("OpenWorld", LoadSceneMode.Single);
         }
 
         public void NotifyLevelStarted(string levelId)
@@ -231,6 +258,8 @@ namespace Synaptrace.Core
 
             finalCampaignTime = campaignElapsedTime;
             State = FlowState.CampaignComplete;
+            if (IsOpenWorld) completedLevelCount = 5;
+            ApplyControlsToCurrentPlayer();
         }
 
         public void PauseGame()
@@ -241,6 +270,7 @@ namespace Synaptrace.Core
             }
 
             State = FlowState.Paused;
+            OpenWorldProgression.Instance?.SaveGame();
             Time.timeScale = 0f;
             ApplyControlsToCurrentPlayer();
         }
@@ -259,6 +289,12 @@ namespace Synaptrace.Core
 
         public void RestartCurrentLevel()
         {
+            if (IsOpenWorld)
+            {
+                ResumeGame();
+                LevelManager.Instance?.RestartLevel("checkpoint restart");
+                return;
+            }
             StopTransition();
             campaignStarted = true;
             failureSource = string.Empty;
@@ -269,6 +305,7 @@ namespace Synaptrace.Core
 
         public void ReturnToTitle()
         {
+            OpenWorldProgression.Instance?.SaveGame();
             StopTransition();
             campaignStarted = false;
             completedLevelCount = 0;
@@ -292,6 +329,7 @@ namespace Synaptrace.Core
 
         public void QuitGame()
         {
+            OpenWorldProgression.Instance?.SaveGame();
             Time.timeScale = 1f;
 
 #if UNITY_EDITOR
@@ -338,7 +376,7 @@ namespace Synaptrace.Core
         {
             failureSource = string.Empty;
 
-            if (!campaignStarted && scene.buildIndex == 0)
+            if (!campaignStarted && (scene.name == "OpenWorld" || scene.name == "Main"))
             {
                 State = FlowState.Title;
                 Time.timeScale = 0f;
@@ -356,6 +394,13 @@ namespace Synaptrace.Core
         private IEnumerator ApplySceneStateAfterStart()
         {
             yield return null;
+            if (IsOpenWorld && pendingJourney != 0 && OpenWorldProgression.Instance != null)
+            {
+                if (pendingJourney == 2) OpenWorldProgression.Instance.ContinueJourney();
+                else OpenWorldProgression.Instance.NewJourney();
+                campaignElapsedTime = OpenWorldProgression.Instance.PlaySeconds;
+                pendingJourney = 0;
+            }
             ApplyControlsToCurrentPlayer();
         }
 

@@ -302,9 +302,11 @@ namespace Synaptrace.EditorTools
         {
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
 
-            if (scenes.Length == 0 || scenes[0].path != "Assets/Scenes/Main.unity" || !scenes[0].enabled)
+            int legacyIndex = System.Array.FindIndex(scenes, s => s.enabled && s.path == "Assets/Scenes/Main.unity");
+            int transitIndex = System.Array.FindIndex(scenes, s => s.enabled && s.path == "Assets/Scenes/RuinedTransitHub.unity");
+            if (legacyIndex < 0 || transitIndex != legacyIndex + 1)
             {
-                report.Error("Prototype fallback Main.unity is not enabled first in build settings.");
+                report.Error("Legacy calibration and transit scenes must remain enabled in campaign order.");
             }
 
             if (!System.IO.File.Exists(System.IO.Path.Combine(System.IO.Directory.GetParent(Application.dataPath).FullName, "Assets/Scenes/Main.unity")))

@@ -14,7 +14,7 @@ namespace Synaptrace.PlayMode.Tests
         [UnityTest]
         public IEnumerator FirstLevelStartsUnarmedAndCoreWeaponSupportsBothFireModes()
         {
-            yield return SceneManager.LoadSceneAsync(0, LoadSceneMode.Single);
+            yield return SceneManager.LoadSceneAsync("Main", LoadSceneMode.Single);
             yield return null;
 
             Type flowType = GetLoadedType("Synaptrace.Core.GameFlowController");
@@ -104,7 +104,7 @@ namespace Synaptrace.PlayMode.Tests
         [UnityTest]
         public IEnumerator SecondLevelContainsOneCoreWeaponPickupAndThreeEnemyDesigns()
         {
-            yield return SceneManager.LoadSceneAsync(1, LoadSceneMode.Single);
+            yield return SceneManager.LoadSceneAsync("RuinedTransitHub", LoadSceneMode.Single);
             yield return null;
 
             Type weaponPickupType = GetLoadedType("Synaptrace.Combat.WeaponPickup");
