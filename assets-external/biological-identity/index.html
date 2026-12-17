@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counterpart · Synaptrace character study</title>
+<style>
+*{box-sizing:border-box} body{margin:0 auto;max-width:1080px;font:14px/1.5 var(--font-sans,Segoe UI,sans-serif);color:var(--foreground,#202339)}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--border,#bbc0c9);background:var(--card,white);padding:6px 11px;border-radius:6px;font-weight:550}
+button:hover{border-color:var(--ring,#008474)}
+button[aria-pressed=true]{color:var(--primary-foreground,white);border-color:var(--primary,#135e58);background:var(--primary,#135e58)}
+button:disabled{opacity:.45;cursor:default}
+.row,.group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.row{justify-content:space-between;gap:9px;margin:10px 0}
+canvas{display:block;width:100%;height:auto;aspect-ratio:682/384;image-rendering:pixelated;border-radius:var(--radius,7px)}
+input[type=range]{min-width:84px;flex:1;accent-color:var(--primary,#135e58);cursor:pointer}
+#caption{font-size:13px;min-height:20px;color:var(--muted-foreground,#515870)}
+#pos{font:12px var(--font-mono,Consolas,monospace);font-variant-numeric:tabular-nums}
+#clock{display:flex;gap:10px;align-items:center;padding:2px 0 7px}
+#play{min-width:70px}[hidden]{display:none!important}
+#views{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 12px}
+#views button{flex:1 0 auto;font-size:13px;padding:6px 8px}
+figure{display:block;margin:0}figure img{display:block;width:100%;border-radius:var(--radius,7px)}
+figcaption{font-size:13px;margin:8px 0;color:var(--muted-foreground,#515870)}
+@media(max-width:530px){#views button{font-size:12px;padding:6px 7px}}
+@media(max-width:530px){button,select{font-size:12px;padding:6px 8px}.row,.group{gap:4px}#clock{gap:5px}#caption{font-size:12px}}
+</style></head>
+<body>
+<!-- portfolio -->
+<div role="group" aria-label="Character studies" id="views">
+<button data-val="design" aria-pressed="true">Design</button>
+<button data-val="turn" aria-pressed="false">Turnaround</button>
+<button data-val="faces" aria-pressed="false">Faces</button>
+<button data-val="anatomy" aria-pressed="false">Anatomy</button>
+<button data-val="motion" aria-pressed="false">Motion</button>
+<button data-val="pixels" aria-pressed="false">Pixels</button>
+<button data-val="scale" aria-pressed="false">Scale</button>
+</div>
+<figure id="design"><img width="1536" height="1024" style="height:auto" src="concepts/counterpart.png" alt="An adult woman with a warm, confident smile and honey-tipped hair. In her natural form she crouches with a mischievous grin, magenta hair ends and a long, bladed tail.">
+<figcaption>One woman, two postures. The same straight fringe, paired clips and ivory collar frame both expressions.</figcaption></figure>
+<figure hidden id="turn"><img src="concepts/turnaround.png" alt="Front and side construction views of both forms, in matching workwear.">
+<figcaption>Compare the jacket seams, belt height and taper from thigh to boot. The body underneath the workwear stays the same.</figcaption></figure>
+<figure hidden id="faces"><img src="concepts/expressions.png" alt="A steady gaze, a profile, and a smile in each form.">
+<figcaption>Her gaze gives her away first. The lifted corner of the mouth survives the change from a half-smile to a grin.</figcaption></figure>
+<figure hidden id="anatomy"><img src="concepts/anatomy.png" alt="Horn roots, ear, jaw hinge and folded and open tail shears.">
+<figcaption>The horn edge and the tail blades share a curve. Pale segments compress along the inside of the tail as the two tips open.</figcaption></figure>
+<figure hidden id="pixels"><img src="sheets/model-sheet.png" alt="Front, profile, stride, apex, selected transformation frames and palette comparisons.">
+<figcaption>Pixel key poses at five times native size. The transformation strip shows five of the ten frames at three times native size.</figcaption></figure>
+<figure hidden id="scale"><img src="sheets/scale.png" alt="40, 44 and 48 pixel comparisons in Transit Hub and Neural Facility.">
+<figcaption>The middle column uses the 44-pixel drawing. The outer columns estimate how 40 and 48 pixels would sit against the same deck.</figcaption></figure>
+<!-- end portfolio -->
+<section id="motion">
+<div class="row">
+<div class="group" role="group" aria-label="District" id="where">
+<button data-val="hub" aria-pressed="true">Transit Hub</button><button data-val="lab" aria-pressed="false">Neural Facility</button></div>
+<div class="group" role="group" aria-label="Magnification" id="lens">
+<button data-val="1" aria-pressed="false">Camera</button><button data-val="2" aria-pressed="false">2×</button><button data-val="4" aria-pressed="true">4×</button></div>
+</div>
+<canvas id="stage" width="682" height="384" aria-label="Human disguise and natural predator form. Animated pixel study with the original district artwork."></canvas>
+<div class="row"><div class="group" id="action" role="group" aria-label="Pose or animation">
+<button data-val="idle" aria-pressed="true">Idle</button><button data-val="run" aria-pressed="false">Run</button><button data-val="air" aria-pressed="false">Leap</button><button data-val="change" aria-pressed="false">Transform</button><button data-val="front" aria-pressed="false">Front</button>
+</div>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>1× speed</option></select></div>
+<div id="clock"><button id="play">Pause</button><button id="prev" aria-label="Previous frame">‹</button>
+<input type="range" id="scrub" aria-label="Frame" min="0" max="5" value="0"><button id="next" aria-label="Next frame">›</button><span id="pos">01 / 06</span></div>
+<div id="caption"></div>
+<div hidden>
+<img id="hub" alt="" src="sheets/transit-hub.png"><img id="lab" alt="" src="sheets/neural-facility.png"><img id="sheet" alt="" src="sheets/counterpart.png">
+</div>
+</section>
+<script id="timing" type="application/json">
+{
+  "idle": [200,160,200,320,90,290],
+  "run": [75,75,75,75,75,75,75,75,75,75],
+  "air": [120,130,200,130,120],
+  "front": [1000],
+  "change": [240,100,130,90,90,90,90,110,130,270]
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const scene=$('stage'),ctx=scene.getContext('2d'),atlas=$('sheet'),slide=$('scrub');
+const timing=JSON.parse($('timing').textContent);
+const rows={idle:0,run:2,air:4,front:6,change:8};
+const notes={idle:'Disguise at left, natural form at right. Watch the breath, blink and tail opening.',run:'Ten running poses. The hair and safety strap trail the stride while the tail uncoils behind her.',air:'Five poses from compression through landing. The arc illustrates timing only.',front:'The cut, collar, webbing and boot line stay consistent across forms.',change:'Eyes first, then the crown and jaw. The tail unfolds last. The ten poses play forwards and back.'};
+let district='hub',zoom=4,mode='idle',frame=0,elapsed=0,last=0,ready=false;
+let direction=1,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(){
+ const times=timing[mode],still=times.length===1;
+ $('play').textContent=playing&&!still?'Pause':'Play';
+ for(const id of ['play','next','prev','scrub','speed'])$(id).disabled=still;
+ slide.max=times.length-1;slide.value=frame;
+ $('pos').textContent=[frame+1,times.length].map(i=>String(i).padStart(2,'0')).join(' / ');
+ $('caption').textContent=notes[mode];
+ if(!ready)return;
+ ctx.imageSmoothingEnabled=false;
+ const jump=mode==='air',morph=mode==='change';
+ const floor=277,centreY=zoom===1?192:zoom===2?235:jump?240:250;
+ const dx=Math.round(341-zoom*341),dy=Math.round(192-zoom*centreY);
+ ctx.setTransform(zoom,0,0,zoom,dx,dy);
+ ctx.drawImage($(district),0,0);
+ function actor(x,row){
+   const pos=frame+elapsed/times[frame];
+   const rise=jump?Math.round(28*Math.max(0,1-Math.pow((pos-2.45)/1.75,2))):0;
+   ctx.fillStyle='#09102288';ctx.fillRect(x-10+Math.floor(rise/6),floor,21-Math.floor(rise/3),2);
+   ctx.drawImage(atlas,frame*112,row*64,112,64,x-56,floor-56-rise,112,64)
+ }
+ if(morph)actor(356,8);
+ else{
+   const sep=zoom===1?68:zoom===2?53:mode==='run'?42:38;
+   actor(347-sep,rows[mode]);actor(347+sep,rows[mode]+1)
+ }
+}
+function reset(){elapsed=0;last=0;direction=1}
+function group(id,onChange){
+ const list=Array.from($(id).querySelectorAll('button'));
+ list.forEach(b=>b.onclick=()=>{list.forEach(item=>item.setAttribute('aria-pressed',item===b));onChange(b.dataset.val);draw()})
+}
+if($('views')){
+  const viewNames=Array.from($('views').querySelectorAll('button'),b=>b.dataset.val);
+  const choose=name=>{for(const id of viewNames)$(id).hidden=id!==name;last=0};
+  choose('design');group('views',choose)
+}
+group('where',v=>district=v);group('lens',v=>zoom=Number(v));
+group('action',v=>{mode=v;frame=0;reset()});
+$('play').onclick=()=>{playing=!playing;last=0;draw()};
+function show(i){
+ playing=false;reset();
+ const times=timing[mode];
+ frame=(i+times.length)%times.length;
+ elapsed=times[frame]/2;
+ draw()
+}
+slide.oninput=()=>show(Number(slide.value));
+$('prev').onclick=()=>show(frame-1);$('next').onclick=()=>show(frame+1);
+function loop(now){
+ if(playing&&!$('motion').hidden&&mode!=='front'){
+   if(last)elapsed+=Math.min(100,now-last)*Number($('speed').value);
+   const times=timing[mode];let redraw=mode==='air';
+   while(elapsed>=times[frame]){elapsed-=times[frame];if(mode==='change'){
+     if(frame===times.length-1)direction=-1;
+     if(frame===0)direction=1;
+     frame+=direction;
+   }else frame=(frame+1)%times.length;
+   redraw=true}
+   if(redraw)draw();
+ }
+ last=now;requestAnimationFrame(loop)
+}
+draw();
+Promise.all([atlas,$('hub'),$('lab')].map(i=>i.decode())).then(()=>{ready=true;draw();requestAnimationFrame(loop)}).catch(()=>{$('caption').textContent='Missing artwork. Open the complete package or the standalone study.'});
+</script>
+</body></html>

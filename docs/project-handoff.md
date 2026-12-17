@@ -14,7 +14,7 @@ The approved pixel world runs in Unity. The next design decision is how the play
 
 - Gideon approved the pixel-art direction after reviewing the Transit Hub concept. The goal is readable animation at a modest resolution, with distinct moods for exploration, danger, rest and the boss encounter.
 - The scope grew from one concept to artwork for all five existing districts, four enemy types, the Signal Warden and six checkpoint camps. The campaign, save identifiers and research systems carry forward.
-- Gideon is refining the character brief. Character identity, locomotion and weapon behaviour belong in the same design discussion. The concept runner, earlier character references and existing class weapons remain provisional.
+- Creative Direction 2.0 establishes one adult engineered shapeshifter with a human disguise and a natural predator form. The [Counterpart study](../assets-external/biological-identity/index.html) explores her appearance and motion separately from Unity. Combat, controls and the future of the operator classes remain open.
 
 ### Status at handover
 
@@ -170,7 +170,9 @@ The mount is found under `Visual Root - Protagonist/Weapon Grip Mount`. The ray 
 
 ## 07 / Decisions for the next design
 
-**Owner decision pending.** Gideon is preparing the replacement character brief and wants weapon behaviour settled alongside it. Preserve the current working baseline for comparison. No protagonist appearance, equipment model, animation method or final class count has been selected.
+**Character direction received.** The [art handoff](../assets-external/biological-identity/README.md) records the revised straight hair, shared athletic build and industrial clothing, with matching front, profile and motion references. Counterpart is the working title of the study. The 44-pixel size and animation timings are proposals for review.
+
+Her mouth and articulated tail are the intended natural weapons. The brief leaves targeting, inputs, combat timing, acquired forms and progression open. Preserve the working operators, campaign, saves and experiment baseline while reviewing the study. The staged district comparisons provide visual evidence only.
 
 ### Decisions to extract from the brief
 
@@ -373,7 +375,7 @@ Use a fresh `$out` from section 12. Check `Frames/capture-complete.txt`, ten non
 
 | Priority and owner | Deliverable | Evidence that closes it |
 | --- | --- | --- |
-| 1. Gideon and developer | Resolve the character, locomotion and weapon brief together. | A decision on silhouette, class model, aiming, attack timing, resources, movement and event definitions. List intentional changes to 1.1 behaviour. |
+| 1. Gideon and developer | Review Counterpart and settle locomotion and weapon behaviour. | A decision on silhouette, class model, aiming, attack timing, resources, movement and event definitions. List intentional changes to 1.1 behaviour. |
 | 2. Developer and playtester | One playable character and combat example in Transit Hub. | Normal-speed recording, representative poses, route comparison, damage and shot-count checks. Confirm the design before multiplying art across variants. |
 | 3. Developer | Apply the approved controls and animation across the chosen roster, HUD, pickups and save flow. | Route, class, pause, save, combat and telemetry tests pass. A clean Windows package survives the section 13 playthrough. |
 | 4. Researcher and supervisor | Agree the protocol and rehearse each condition on one build. | Trial log reconciles to exports, no unintended prior learning, documented missing data and a reproducible analysis procedure. |
@@ -383,7 +385,7 @@ Use a fresh `$out` from section 12. Check `Frames/capture-complete.txt`, ten non
 
 > Continue Synaptrace on `feature/pixel-world` in `game/Synaptrace`. Read this handoff and inspect the current diff. The validated playable baseline is `8478a7a`. The 1.1 source has already been recovered. Preserve both recovery stashes and the archived builds.
 >
-> The pixel environment is approved. Use Gideon's latest character brief to resolve movement and weapons together. Until that brief arrives, keep their design open. Begin with one playable Transit Hub example. Keep the campaign route, checkpoint IDs and experiment conditions comparable. State any intentional change to damage, shot counting, policy inputs or save compatibility.
+> The pixel environment is approved. Review the Counterpart study and its scale test before changing the player. The current pass covers art and animation studies only. When movement and combat are agreed, start with one playable Transit Hub example. Keep the campaign route, checkpoint IDs and experiment conditions comparable. State any intentional change to damage, shot counting, policy inputs or save compatibility.
 >
 > Check the full route, UI and telemetry in isolated data folders. Report what changed, which checks ran, the build and commit, limitations and the next decision. Never mix automated or developer-modified sessions into participant findings.
 

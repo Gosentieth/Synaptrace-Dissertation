@@ -10,6 +10,8 @@ The default campaign connects **Transit Hub**, **Wreckage Basin**, **Sunken Dist
 
 Open [the interactive world study](assets-external/pixel-world/index.html) locally to try the five districts and camp. The preview uses a temporary runner. The Unity campaign keeps the three 1.1 operators and their aiming rigs while character design is being developed separately.
 
+The [Counterpart character study](assets-external/biological-identity/index.html) explores one engineered shapeshifter in two forms. Open it locally and choose **Motion** to compare the 44-pixel figure in Transit Hub and Neural Facility. The [art direction notes](assets-external/biological-identity/README.md) cover the revised character, sprite scale, animation timing and open gameplay questions.
+
 The 1.2 preview introduces original layered pixel scenery, 16-pixel platform tiles, four enemy strips, a dedicated Signal Warden and camps at all six save points. Tap jump for a short hop or hold for the full ascent. The campaign uses the existing collisions, save IDs and difficulty policy.
 
 See the [preview validation results](docs/validation-results.md) and [pilot checks](docs/pixel-world-pilot.md) before collecting data.
